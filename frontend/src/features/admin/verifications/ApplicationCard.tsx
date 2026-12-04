@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BadgeCheck, CircleAlert, CircleHelp, Mail, Phone } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
@@ -19,6 +20,8 @@ export interface Application {
   account: AccountSummary
   registryLabel: string
   registry: { name: string; detail: string | null } | null
+  /** Doctors only: marked as emergency department (v2). */
+  emergencyDept?: boolean
 }
 
 const STATUS_TONE: Record<AccountStatus, BadgeTone> = { pending: 'warning', active: 'success', suspended: 'danger' }
@@ -50,6 +53,8 @@ interface ApplicationCardProps {
   app: Application
   onApprove: () => void
   onReject: () => void
+  /** Extra settings for an approved account (e.g. the emergency-department mark). */
+  extra?: ReactNode
 }
 
 /**
@@ -57,7 +62,7 @@ interface ApplicationCardProps {
  * the decision buttons. Approve shows for anyone not active (including a rejected
  * account being reconsidered); Reject only while the account is still waiting.
  */
-export function ApplicationCard({ app, onApprove, onReject }: ApplicationCardProps) {
+export function ApplicationCard({ app, onApprove, onReject, extra }: ApplicationCardProps) {
   const { t } = useTranslation()
   const lang = useLanguage()
   const status = app.account.status
@@ -112,6 +117,7 @@ export function ApplicationCard({ app, onApprove, onReject }: ApplicationCardPro
         </div>
       </dl>
 
+      {status === 'active' && extra}
       {status !== 'active' && (
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
           {status === 'pending' && (

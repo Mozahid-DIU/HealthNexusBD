@@ -3,6 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler.ts'
 import { sendSuccess } from '../../utils/apiResponse.ts'
 import { AppError } from '../../utils/AppError.ts'
 import * as consentService from './consent.service.ts'
+import * as emergencyService from './emergency.service.ts'
 
 /** Every consent route runs after `authenticate`, so req.user is present. */
 function userId(req: Request): string {
@@ -42,4 +43,14 @@ export const denyController = asyncHandler(async (req: Request, res: Response) =
 export const revokeController = asyncHandler(async (req: Request, res: Response) => {
   const result = await consentService.revokeSession(userId(req), req.params.id, req.ip)
   return sendSuccess(res, result)
+})
+
+// --- doctor: emergency (v2) ---
+
+export const emergencyNomineeController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await emergencyService.requestViaNominee(userId(req), req.body, req.ip), 201)
+})
+
+export const breakGlassController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await emergencyService.breakGlass(userId(req), req.body, req.ip), 201)
 })

@@ -4,12 +4,14 @@ import type {
   AccessRequest,
   AiOverview,
   AiSummary,
+  BreakGlassResult,
   ChartRecord,
   ClinicalProfile,
   ConsentedPatient,
   DoctorLabReport,
   NewPrescription,
   NewRecord,
+  NomineeCodeRequest,
   SearchResult,
 } from './types'
 
@@ -38,6 +40,11 @@ export const doctorApi = {
   search: (query: { uhid: string } | { phone: string }) => api.get<SearchResult>(`/doctor/search?${q(query)}`),
   requestAccess: (body: { uhid: string; reason?: string }) => api.post<AccessRequest>('/consent/request', body),
   verifyAccess: (body: { requestId: string; code: string }) => api.post<AccessGrant>('/consent/verify', body),
+  /** Emergency: the code goes to the patient's confirmed nominees. */
+  emergencyNominee: (body: { uhid: string; reason: string }) =>
+    api.post<NomineeCodeRequest>('/consent/emergency/nominee', body),
+  /** Emergency: read-only access at once, reviewed by an admin. */
+  breakGlass: (body: { uhid: string; reason: string }) => api.post<BreakGlassResult>('/consent/emergency/break-glass', body),
 
   patients: () => api.get<ConsentedPatient[]>('/doctor/patients'),
   profile: (patientId: string) => api.get<ClinicalProfile>(`/doctor/patients/${id(patientId)}`),

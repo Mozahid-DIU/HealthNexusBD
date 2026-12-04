@@ -40,6 +40,22 @@
 - Access is **session-scoped**: `expiresAt` auto-expires; patient can `revoke` early.
 - OTP delivery: **BulkSMSBD** to the patient's phone; the doctor enters the shared code.
 
+### 4a. Emergency access (v2)
+
+A patient who cannot share the code (unconscious, in surgery) must still be treatable, so emergency access is
+**never refused**; instead nothing about it is hidden.
+
+- **Nominee path:** the code goes to up to two people the patient named and who proved their phone with an SMS
+  code. The doctor gets a normal 30-minute session. The patient is told by SMS.
+- **Break-glass:** read-only for 30 minutes (writes answer `EMERGENCY_READ_ONLY`), a reason of at least 20
+  characters is required, and beyond the daily allowance (2, or 10 for emergency-department doctors) a 60-character
+  reason and an instant flag on the admin dashboard.
+- **Visibility:** the patient (with the reason) and every confirmed nominee get an SMS at once; nominees are not
+  told the clinical reason. The audit log records `emergency` entries (append-only). The patient can report an
+  access as not right.
+- **Review:** every break-glass waits for an admin, with warning signs computed for them. "Misuse" suspends the
+  doctor and signs them out.
+
 ## 5. Encryption
 
 - **At rest:** medical record content (`content_encrypted`) and lab file references (`file_ref_encrypted`) encrypted with **AES-256-GCM**.

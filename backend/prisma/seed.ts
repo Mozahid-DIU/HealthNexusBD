@@ -166,6 +166,31 @@ async function seedPatient(p: PatientSeed): Promise<SeededPatient> {
   return { id: user.patient!.id, uhid: p.uhid, name: p.name }
 }
 
+/**
+ * Verified emergency nominees (v2) for two demo patients, by UHID. Their made-up numbers
+ * are in src/config/demoNumbers.ts too, so an emergency code is never really texted.
+ */
+const NOMINEES = [
+  { uhid: 'BD-2026-01235', name: 'Salma Ahmed', relation: 'Wife', phone: '01910000001' },
+  { uhid: 'BD-2026-01237', name: 'Rafiq Hossain', relation: 'Son', phone: '01910000002' },
+]
+
+/** The emergency-department doctor: a higher daily break-glass allowance (v2). */
+const EMERGENCY_DEPT_BMDC = 'A-27654'
+
+async function seedEmergency() {
+  for (const n of NOMINEES) {
+    const patient = await prisma.patient.findUnique({ where: { uhid: n.uhid }, select: { id: true } })
+    if (!patient) continue
+    await prisma.nominee.upsert({
+      where: { patientId_phone: { patientId: patient.id, phone: n.phone } },
+      update: {},
+      create: { patientId: patient.id, name: n.name, relation: n.relation, phone: n.phone, verifiedAt: new Date() },
+    })
+  }
+  await prisma.doctor.updateMany({ where: { bmdcNumber: EMERGENCY_DEPT_BMDC }, data: { isEmergencyDept: true } })
+}
+
 async function main() {
   await seedRegistries(prisma)
   await seedAdmin()
@@ -181,6 +206,7 @@ async function main() {
   for (const p of PATIENTS) patients.push(await seedPatient(p))
 
   const clinical = await seedClinical(prisma, doctors, patients)
+  await seedEmergency()
 
   console.log('\n✅ Seed complete')
   console.log(`   Registries : ${DOCTOR_REGISTRY.length} BMDC, ${LAB_REGISTRY.length} DGHS`)

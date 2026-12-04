@@ -20,6 +20,7 @@ import { ApiError } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/stores/toast'
 import { patientApi, patientKeys } from './api'
+import { NomineesCard } from './NomineesCard'
 import { BLOOD_GROUPS, GENDERS, changedFields, profileSchema, toFormValues, type ProfileValues } from './profileForm'
 import type { PatientProfileDetail } from './types'
 
@@ -263,6 +264,7 @@ export function ProfilePage() {
       ) : (
         <div className="space-y-6">
           <IdentityCard profile={profile.data} />
+          <NomineesCard />
           <ProfileForm profile={profile.data} />
         </div>
       )}

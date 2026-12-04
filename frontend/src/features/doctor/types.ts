@@ -11,6 +11,9 @@ export interface AiOverview {
   generatedAt: string
 }
 
+/** How the doctor's access was opened: the patient's code, a nominee's code, or break-glass. */
+export type AccessKind = 'consent' | 'nominee' | 'emergency'
+
 /** GET /doctor/search */
 export interface SearchResult {
   patientId: string
@@ -20,6 +23,36 @@ export interface SearchResult {
   phone: string // masked, e.g. ********007
   hasActiveConsent: boolean
   consentExpiresAt: string | null
+  accessKind: AccessKind | null
+  /** Has a confirmed emergency nominee (the code can go to them). */
+  hasNominee: boolean
+}
+
+/** A code waiting to be entered: sent to the patient, or (emergency) to their nominees. */
+export interface PendingCode {
+  requestId: string
+  expiresAt: string
+  devOtp?: string
+  /** Set when the code went to the patient's nominees. */
+  nominees?: string[]
+}
+
+/** POST /consent/emergency/nominee */
+export interface NomineeCodeRequest extends PendingCode {
+  patient: { uhid: string; fullName: string }
+  nominees: string[]
+}
+
+/** POST /consent/emergency/break-glass */
+export interface BreakGlassResult {
+  sessionId: string
+  patient: { uhid: string; fullName: string }
+  grantedAt: string
+  expiresAt: string
+  readOnly: true
+  overLimit: boolean
+  usedToday: number
+  allowance: number
 }
 
 /** POST /consent/request */
@@ -48,6 +81,7 @@ export interface ConsentedPatient {
   gender: string | null
   bloodGroup: string | null
   consentExpiresAt: string
+  accessKind?: AccessKind
 }
 
 /** GET /doctor/patients/:id */
@@ -61,6 +95,8 @@ export interface ClinicalProfile {
   allergies: string[]
   chronicDiseases: string[]
   consentExpiresAt: string
+  /** 'emergency' (break-glass) is read-only. */
+  accessKind?: AccessKind
 }
 
 /** GET /doctor/patients/:id/records */

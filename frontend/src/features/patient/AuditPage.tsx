@@ -1,6 +1,9 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ScrollText } from 'lucide-react'
+import { Flag, ScrollText, Siren } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { FormError } from '@/components/ui/FormError'
+import { toast } from '@/stores/toast'
 import { PageHeader } from '@/components/layout/dashboard/PageHeader'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
@@ -10,7 +13,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDateTime } from '@/lib/format'
 import { patientApi, patientKeys } from './api'
 import { auditDescription } from './text'
-import type { AuditEntry } from './types'
+import type { AuditEntry, EmergencyInfo } from './types'
 import { useClampPage, usePageParam } from '@/lib/usePageParam'
 
 const ROLE_TONE: Record<AuditEntry['role'], BadgeTone> = {
@@ -18,6 +21,45 @@ const ROLE_TONE: Record<AuditEntry['role'], BadgeTone> = {
   lab: 'teal',
   admin: 'warning',
   patient: 'neutral',
+}
+
+/**
+ * The emergency details on the entry that opened emergency access: why, and a way to
+ * tell the admin it was not right (once).
+ */
+function EmergencyDetails({ info }: { info: EmergencyInfo }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const report = useMutation({
+    mutationFn: () => patientApi.flagEmergency(info.sessionId),
+    onSuccess: async () => {
+      toast.success(t('patient.audit.reportedToast'))
+      await queryClient.invalidateQueries({ queryKey: ['patient', 'audit'] })
+    },
+  })
+  return (
+    <div className="mt-2 space-y-2">
+      {info.reason && <p className="text-sm text-red-900/80">{t('patient.audit.reason', { reason: info.reason })}</p>}
+      {report.isError && <FormError error={report.error} />}
+      {info.flaggedAt ? (
+        <Badge tone="warning">
+          <Flag aria-hidden className="h-3 w-3" />
+          {t('patient.audit.reported')}
+        </Badge>
+      ) : (
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-red-300! text-red-700! hover:bg-red-50!"
+          disabled={report.isPending}
+          onClick={() => report.mutate()}
+        >
+          <Flag aria-hidden className="h-3.5 w-3.5" />
+          {report.isPending ? t('patient.audit.reporting') : t('patient.audit.report')}
+        </Button>
+      )}
+    </div>
+  )
 }
 
 export function AuditPage() {
@@ -55,13 +97,25 @@ export function AuditPage() {
           <Card padding="none">
             <ol className="divide-y divide-line">
               {audit.data.data.map((entry) => (
-                <li key={entry.id} className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-center sm:gap-4 sm:px-6">
+                <li
+                  key={entry.id}
+                  className={`flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-start sm:gap-4 sm:px-6 ${
+                    entry.emergency ? 'border-l-4 border-l-red-500 bg-red-50/50' : ''
+                  }`}
+                >
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
                       <span className="truncate">{entry.by}</span>
                       <Badge tone={ROLE_TONE[entry.role]}>{t(`roles.${entry.role}`)}</Badge>
+                      {entry.emergency && (
+                        <Badge tone="danger">
+                          <Siren aria-hidden className="h-3 w-3" />
+                          {entry.emergency.kind === 'nominee' ? t('patient.audit.viaNominee') : t('patient.audit.emergencyBadge')}
+                        </Badge>
+                      )}
                     </p>
                     <p className="mt-0.5 text-sm text-body">{auditDescription(entry, t)}</p>
+                    {entry.emergency && <EmergencyDetails info={entry.emergency} />}
                   </div>
                   <time dateTime={entry.at} className="shrink-0 text-xs text-slate">
                     {formatDateTime(entry.at, lang)}

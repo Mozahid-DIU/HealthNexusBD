@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Clock, ShieldOff, TriangleAlert, WifiOff } from 'lucide-react'
+import { ArrowLeft, Clock, ShieldOff, Siren, TriangleAlert, WifiOff } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { ErrorState, LoadingBlock } from '@/components/ui/Feedback'
@@ -193,6 +193,8 @@ export function PatientChartPage() {
       </>
     )
   }
+  const readOnly = profile.data?.accessKind === 'emergency'
+
   if (ended) {
     return (
       <>
@@ -222,6 +224,15 @@ export function PatientChartPage() {
           {t('doctor.chart.reconnecting')}
         </p>
       )}
+      {readOnly && (
+        <div role="status" className="mb-4 flex items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-4 py-3">
+          <Siren aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-red-600" />
+          <div className="text-sm">
+            <p className="font-bold text-red-800">{t('doctor.chart.emergencyTitle')}</p>
+            <p className="text-red-900/80">{t('doctor.chart.emergencyBody')}</p>
+          </div>
+        </div>
+      )}
       <ChartHeader profile={profile.data} minutes={minutes} />
       <AiOverviewCard patientId={patientId} />
       <Tabs
@@ -239,11 +250,18 @@ export function PatientChartPage() {
       >
         {tab === 'records' && <ChartRecords patientId={patientId} />}
         {tab === 'labs' && <ChartLabs patientId={patientId} />}
-        {(visitMounted || tab === 'visit') && (
-          <div hidden={tab !== 'visit'}>
-            <NewVisitForm profile={profile.data} />
-          </div>
-        )}
+        {/* Break-glass is read-only: no visit form, just why and what to do instead. */}
+        {readOnly
+          ? tab === 'visit' && (
+              <p className="rounded-xl border border-dashed border-red-200 bg-red-50/60 px-4 py-6 text-center text-sm font-semibold text-red-800">
+                {t('doctor.chart.emergencyNoVisit')}
+              </p>
+            )
+          : (visitMounted || tab === 'visit') && (
+              <div hidden={tab !== 'visit'}>
+                <NewVisitForm profile={profile.data} />
+              </div>
+            )}
       </Tabs>
     </>
   )

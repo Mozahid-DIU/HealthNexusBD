@@ -7,6 +7,8 @@ export interface Dashboard {
   suspended: number
   activeSessions: number
   clinical: { records: number; labReports: number }
+  /** Break-glass waiting for review; `alerts`: over the daily limit or reported by the patient. */
+  emergency: { awaitingReview: number; alerts: number }
 }
 
 export type Metric = 'patients' | 'doctors' | 'labs' | 'records' | 'labReports' | 'consents'
@@ -37,6 +39,8 @@ export interface DoctorApplication {
   specialization: string | null
   isBmdcVerified: boolean
   approvedAt: string | null
+  /** A higher daily break-glass allowance (v2). */
+  isEmergencyDept?: boolean
   account: AccountSummary
   /** The council's own record for this BMDC number, if any. */
   registry: { fullName: string; specialization: string | null } | null
@@ -66,7 +70,7 @@ export interface AdminUser {
   admin: { fullName: string; adminLevel?: string | null } | null
 }
 
-export type AuditAction = 'view' | 'create' | 'update' | 'grant' | 'revoke' | 'login'
+export type AuditAction = 'view' | 'create' | 'update' | 'grant' | 'revoke' | 'login' | 'emergency'
 
 export interface AuditRow {
   id: string
@@ -76,4 +80,28 @@ export interface AuditRow {
   createdAt: string
   actor: { email: string | null; phone: string; role: Role }
   patient: { uhid: string; fullName: string } | null
+}
+
+export type EmergencyStatus = 'pending' | 'reviewed' | 'all'
+
+/** Warning signs the server works out for one break-glass. */
+export interface EmergencySignals {
+  overLimit: boolean
+  flaggedByPatient: boolean
+  repeatPatient: boolean
+  noFollowUp: boolean
+  nightPattern: boolean
+}
+
+/** GET /admin/emergency: one break-glass and its review. */
+export interface EmergencyRow {
+  id: string
+  grantedAt: string
+  expiresAt: string
+  reason: string | null
+  doctor: { id: string; userId: string; fullName: string; bmdcNumber: string; isEmergencyDept: boolean; status: AccountStatus }
+  patient: { uhid: string; fullName: string }
+  patientFlaggedAt: string | null
+  review: { at: string; outcome: 'ok' | 'misuse'; note: string | null } | null
+  signals: EmergencySignals
 }

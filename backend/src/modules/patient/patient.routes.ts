@@ -2,10 +2,23 @@ import { Router } from 'express'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
-import { authLimiter } from '../../middleware/rateLimit.ts'
-import { addNidSchema, idParamSchema, listQuerySchema, updateProfileSchema } from './patient.schema.ts'
+import { authLimiter, smsCodeLimiter } from '../../middleware/rateLimit.ts'
+import {
+  addNidSchema,
+  addNomineeSchema,
+  idParamSchema,
+  listQuerySchema,
+  nomineeCodeSchema,
+  updateProfileSchema,
+} from './patient.schema.ts'
 import {
   addNidController,
+  addNomineeController,
+  flagEmergencyController,
+  listNomineesController,
+  removeNomineeController,
+  resendNomineeCodeController,
+  verifyNomineeController,
   getAuditController,
   getLabReportFileController,
   getNotificationsController,
@@ -28,6 +41,28 @@ patientRouter.patch('/profile', validate(updateProfileSchema), updateProfileCont
 // An account made without an NID can add it once (it is stored encrypted).
 // Rate-limited: a "taken" answer tells whether an NID is registered.
 patientRouter.post('/profile/nid', authLimiter, validate(addNidSchema), addNidController)
+
+// Emergency nominees (v2): each one confirms their phone with an SMS code.
+patientRouter.get('/nominees', listNomineesController)
+patientRouter.post('/nominees', authLimiter, smsCodeLimiter, validate(addNomineeSchema), addNomineeController)
+patientRouter.post(
+  '/nominees/:id/code',
+  authLimiter,
+  smsCodeLimiter,
+  validate(idParamSchema, 'params'),
+  resendNomineeCodeController,
+)
+patientRouter.post(
+  '/nominees/:id/verify',
+  authLimiter,
+  validate(idParamSchema, 'params'),
+  validate(nomineeCodeSchema),
+  verifyNomineeController,
+)
+patientRouter.delete('/nominees/:id', validate(idParamSchema, 'params'), removeNomineeController)
+
+// "This was not right": the patient flags an emergency access for the admin's review.
+patientRouter.post('/emergency/:id/flag', validate(idParamSchema, 'params'), flagEmergencyController)
 
 patientRouter.get('/records', validate(listQuerySchema, 'query'), getRecordsController)
 patientRouter.get('/records/:id', validate(idParamSchema, 'params'), getRecordByIdController)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -20,7 +20,8 @@ import { parseIdentifier } from '@/lib/identifier'
 import { formatCountdown } from './helpers'
 import { PatientSearchForm } from '@/features/clinical/PatientSearchForm'
 import { useUhidInUrl } from '@/features/clinical/useUhidInUrl'
-import type { AccessRequest, SearchResult } from './types'
+import { EmergencyAccess } from './EmergencyAccess'
+import type { BreakGlassResult, PendingCode, SearchResult } from './types'
 
 const STEPS = ['doctor.find.stepFind', 'doctor.find.stepCode', 'doctor.find.stepChart'] as const
 
@@ -82,7 +83,7 @@ function CodeStep({
   resending,
   resendError,
 }: {
-  request: AccessRequest
+  request: PendingCode
   patient: SearchResult
   onVerified: (expiresAt: string) => void
   onResend: () => void
@@ -113,7 +114,11 @@ function CodeStep({
       </span>
       <div>
         <h2 className="text-lg font-black text-ink">{t('doctor.find.codeTitle')}</h2>
-        <p className="mx-auto mt-1 max-w-md text-sm text-slate">{t('doctor.find.codeBody', { phone: patient.phone })}</p>
+        <p className="mx-auto mt-1 max-w-md text-sm text-slate">
+          {request.nominees
+            ? t('doctor.find.codeBodyNominee', { names: request.nominees.join(', ') })
+            : t('doctor.find.codeBody', { phone: patient.phone })}
+        </p>
       </div>
 
       {request.devOtp && (
@@ -184,7 +189,9 @@ export function FindPatientPage() {
   const q = params.get('q') ?? ''
   const query = parseIdentifier(q)
   const [reason, setReason] = useState('')
-  const [request, setRequest] = useState<AccessRequest | null>(null)
+  const [request, setRequest] = useState<PendingCode | null>(null)
+  // The emergency reason, kept so a new nominee code can be sent with it.
+  const [emergencyReason, setEmergencyReason] = useState('')
 
   const search = useQuery({
     queryKey: doctorKeys.search(q),
@@ -198,6 +205,13 @@ export function FindPatientPage() {
 
   useUhidInUrl(q, query, patient?.uhid, doctorKeys.search)
 
+  // A different patient (a new search, Back, a link): nothing from the last one carries over.
+  const patientId = patient?.patientId
+  useEffect(() => {
+    setRequest(null)
+    setEmergencyReason('')
+  }, [patientId])
+
   const send = useMutation({
     mutationFn: () => doctorApi.requestAccess({ uhid: patient!.uhid, ...(reason.trim() ? { reason: reason.trim() } : {}) }),
     onSuccess: (res) => setRequest(res.data),
@@ -206,6 +220,22 @@ export function FindPatientPage() {
       if (error instanceof ApiError && error.status === 409) void search.refetch()
     },
   })
+
+  // Emergency via nominees: "send a new code" goes to the nominees again.
+  const resendNominee = useMutation({
+    mutationFn: () => doctorApi.emergencyNominee({ uhid: patient!.uhid, reason: emergencyReason }),
+    onSuccess: (res) => setRequest(res.data),
+  })
+
+  const onBreakGlass = (result: BreakGlassResult) => {
+    const minutes = Math.max(1, Math.round((new Date(result.expiresAt).getTime() - Date.now()) / 60_000))
+    if (result.overLimit) toast.info(t('doctor.emergency.overLimit'))
+    else toast.success(t('doctor.emergency.opened', { minutes: formatNumber(minutes, lang) }))
+    queryClient.removeQueries({ queryKey: doctorKeys.patient(patient!.patientId) })
+    void queryClient.invalidateQueries({ queryKey: doctorKeys.search() })
+    void queryClient.invalidateQueries({ queryKey: doctorKeys.patients() })
+    navigate(`/doctor/patients/${patient!.patientId}`)
+  }
 
   const onVerified = (expiresAt: string) => {
     const minutes = Math.max(1, Math.round((new Date(expiresAt).getTime() - Date.now()) / 60_000))
@@ -220,7 +250,9 @@ export function FindPatientPage() {
   const startOver = () => {
     setRequest(null)
     setReason('')
+    setEmergencyReason('')
     send.reset()
+    resendNominee.reset()
     setParams({})
   }
 
@@ -238,9 +270,9 @@ export function FindPatientPage() {
             request={request}
             patient={patient}
             onVerified={onVerified}
-            onResend={() => send.mutate()}
-            resending={send.isPending}
-            resendError={send.error}
+            onResend={() => (request.nominees ? resendNominee.mutate() : send.mutate())}
+            resending={request.nominees ? resendNominee.isPending : send.isPending}
+            resendError={request.nominees ? resendNominee.error : send.error}
           />
         ) : (
           <div className="space-y-6">
@@ -281,32 +313,56 @@ export function FindPatientPage() {
                     </Link>
                   </div>
                 ) : (
-                  <form
-                    noValidate
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      send.mutate()
+                  <>
+                    {patient.accessKind === 'emergency' && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 px-4 py-3">
+                        <span className="text-sm font-semibold text-red-800">{t('doctor.emergency.readOnlyOpen')}</span>
+                        <Link
+                          to={`/doctor/patients/${patient.patientId}`}
+                          className="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+                        >
+                          {t('doctor.find.openChart')}
+                        </Link>
+                      </div>
+                    )}
+                    <form
+                      noValidate
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        send.mutate()
+                      }}
+                      className="space-y-4"
+                    >
+                      <Textarea
+                        label={t('doctor.find.reasonLabel')}
+                        placeholder={t('doctor.find.reasonPlaceholder')}
+                        value={reason}
+                        onChange={(e) => setReason(e.target.value.slice(0, 200))}
+                        rows={2}
+                        name="reason"
+                      />
+                      {send.isError && <FormError error={send.error} />}
+                      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                        <Button variant="ghost" onClick={startOver}>
+                          {t('doctor.find.newSearch')}
+                        </Button>
+                        <Button type="submit" disabled={send.isPending}>
+                          {send.isPending ? t('doctor.find.sending') : t('doctor.find.sendCode')}
+                        </Button>
+                      </div>
+                    </form>
+                  </>
+                )}
+                {!patient.hasActiveConsent && patient.accessKind !== 'emergency' && (
+                  <EmergencyAccess
+                    key={patient.patientId}
+                    patient={patient}
+                    onNomineeCode={(sent, why) => {
+                      setEmergencyReason(why)
+                      setRequest(sent)
                     }}
-                    className="space-y-4"
-                  >
-                    <Textarea
-                      label={t('doctor.find.reasonLabel')}
-                      placeholder={t('doctor.find.reasonPlaceholder')}
-                      value={reason}
-                      onChange={(e) => setReason(e.target.value.slice(0, 200))}
-                      rows={2}
-                      name="reason"
-                    />
-                    {send.isError && <FormError error={send.error} />}
-                    <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-                      <Button variant="ghost" onClick={startOver}>
-                        {t('doctor.find.newSearch')}
-                      </Button>
-                      <Button type="submit" disabled={send.isPending}>
-                        {send.isPending ? t('doctor.find.sending') : t('doctor.find.sendCode')}
-                      </Button>
-                    </div>
-                  </form>
+                    onOpened={onBreakGlass}
+                  />
                 )}
               </section>
             )}

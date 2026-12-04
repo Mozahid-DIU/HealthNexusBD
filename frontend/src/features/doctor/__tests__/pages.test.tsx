@@ -29,6 +29,8 @@ const SEARCH: SearchResult = {
   phone: '********007',
   hasActiveConsent: false,
   consentExpiresAt: null,
+  accessKind: null,
+  hasNominee: false,
 }
 
 const REQUEST: AccessRequest = {
@@ -487,4 +489,144 @@ describe('doctor pages in Bangla', () => {
       expect(document.body.textContent).not.toMatch(ENGLISH)
     },
   )
+})
+
+describe('emergency access', () => {
+  const REASON = 'Unconscious after a road accident, need allergy history'
+  const LONG = 'Third emergency today: bus crash casualties arriving, patient unconscious and bleeding heavily now'
+  // Built when each test runs: times fixed at file load would drift as the suite runs.
+  const broke = () => ({
+    sessionId: 's-e',
+    patient: REQUEST.patient,
+    grantedAt: new Date().toISOString(),
+    expiresAt: inMinutes(30),
+    readOnly: true,
+    overLimit: false,
+    usedToday: 1,
+    allowance: 2,
+  })
+
+  async function openPanel() {
+    await userEvent.click(await screen.findByRole('button', { name: 'Patient cannot give the code? Emergency access' }))
+    await userEvent.type(screen.getByLabelText('Why is this an emergency?'), REASON)
+  }
+
+  it('opens read-only access with break-glass and lands on the chart with a red banner', async () => {
+    const { calls } = backend({
+      'POST /consent/emergency/break-glass': () => ({ status: 201, body: envelope(broke()) }),
+      'GET /doctor/patients/p1': { body: envelope({ ...PROFILE, accessKind: 'emergency' }) },
+    })
+    const { router } = renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    await openPanel()
+    // No confirmed nominee: that way in is closed.
+    expect(screen.getByRole('button', { name: 'Send code to nominee' })).toBeDisabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Open records now' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/doctor/patients/p1'))
+    expect(calls.find((c) => c.path === '/consent/emergency/break-glass')!.body).toEqual({ uhid: 'BD-2026-01240', reason: REASON })
+    expect(await screen.findByText('Emergency access: read-only')).toBeInTheDocument()
+    expect(screen.getByText('Emergency access open: read-only for 30 minutes.')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: 'New visit' }))
+    expect(screen.getByText('Recording a visit needs the patient’s consent. Emergency access is read-only.')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/Diagnosis/)).not.toBeInTheDocument()
+  })
+
+  it('needs a real reason before anything is sent', async () => {
+    const { calls } = backend()
+    renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Patient cannot give the code? Emergency access' }))
+    await userEvent.type(screen.getByLabelText('Why is this an emergency?'), 'emergency')
+    await userEvent.click(screen.getByRole('button', { name: 'Open records now' }))
+
+    expect(await screen.findByText('Describe the emergency in at least 20 characters and a few words.')).toBeInTheDocument()
+    expect(calls.some((c) => c.path.startsWith('/consent/emergency'))).toBe(false)
+  })
+
+  it('asks for more detail past the daily allowance, then warns that the admin was told', async () => {
+    let attempt = 0
+    backend({
+      'POST /consent/emergency/break-glass': () =>
+        ++attempt === 1
+          ? {
+              status: 400,
+              body: { success: false, data: null, error: 'used often', code: 'DETAILED_REASON_REQUIRED' },
+            }
+          : { status: 201, body: envelope({ ...broke(), overLimit: true, usedToday: 3 }) },
+    })
+    const { router } = renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    await openPanel()
+    await userEvent.click(screen.getByRole('button', { name: 'Open records now' }))
+    expect(
+      await screen.findAllByText('You have used emergency access often today. Describe the emergency in at least 60 characters.'),
+    ).not.toHaveLength(0)
+
+    await userEvent.clear(screen.getByLabelText('Why is this an emergency?'))
+    await userEvent.type(screen.getByLabelText('Why is this an emergency?'), LONG)
+    await userEvent.click(screen.getByRole('button', { name: 'Open records now' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/doctor/patients/p1'))
+    expect(await screen.findByText('Opened. You are past today’s emergency allowance, so an admin has been alerted.')).toBeInTheDocument()
+  })
+
+  it('sends the code to the nominee and takes it like a consent code', async () => {
+    const { calls } = backend({
+      'GET /doctor/search': { body: envelope({ ...SEARCH, hasNominee: true }) },
+      'POST /consent/emergency/nominee': {
+        status: 201,
+        body: envelope({ requestId: REQUEST.requestId, patient: REQUEST.patient, expiresAt: inMinutes(5), nominees: ['Salma Ahmed'], devOtp: '482913' }),
+      },
+    })
+    const { router } = renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    await openPanel()
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to nominee' }))
+
+    expect(await screen.findByText(/nominee \(Salma Ahmed\)/)).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/consent/emergency/nominee')!.body).toEqual({ uhid: 'BD-2026-01240', reason: REASON })
+    await userEvent.click(screen.getByRole('button', { name: 'Use code' }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/doctor/patients/p1'))
+  })
+
+  it('during break-glass, still offers to ask for consent (to write), with the chart one click away', async () => {
+    backend({ 'GET /doctor/search': { body: envelope({ ...SEARCH, accessKind: 'emergency', consentExpiresAt: inMinutes(20) }) } })
+    renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    expect(await screen.findByText('Emergency access is open (read-only). Ask for consent below to record a visit.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open chart' })).toHaveAttribute('href', '/doctor/patients/p1')
+    expect(screen.getByRole('button', { name: 'Send consent code' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Patient cannot give the code? Emergency access' })).not.toBeInTheDocument()
+  })
+
+  it('asks for the longer reason only for break-glass, not for a nominee code', async () => {
+    const { calls } = backend({
+      'GET /doctor/search': { body: envelope({ ...SEARCH, hasNominee: true }) },
+      'POST /consent/emergency/break-glass': {
+        status: 400,
+        body: { success: false, data: null, error: 'used often', code: 'DETAILED_REASON_REQUIRED' },
+      },
+      'POST /consent/emergency/nominee': {
+        status: 201,
+        body: envelope({ requestId: REQUEST.requestId, patient: REQUEST.patient, expiresAt: inMinutes(5), nominees: ['Salma Ahmed'] }),
+      },
+    })
+    renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+
+    await openPanel()
+    await userEvent.click(screen.getByRole('button', { name: 'Open records now' }))
+    await screen.findAllByText('You have used emergency access often today. Describe the emergency in at least 60 characters.')
+    await userEvent.click(screen.getByRole('button', { name: 'Send code to nominee' }))
+
+    await waitFor(() => expect(calls.some((c) => c.path === '/consent/emergency/nominee')).toBe(true))
+  })
+
+  it('marks emergency patients in the list', async () => {
+    backend({ 'GET /doctor/patients': { body: envelope([{ ...ACTIVE[0], accessKind: 'emergency' }]) } })
+    renderRoutes(routes, '/doctor/patients')
+
+    expect(await screen.findByText('Emergency')).toBeInTheDocument()
+  })
 })

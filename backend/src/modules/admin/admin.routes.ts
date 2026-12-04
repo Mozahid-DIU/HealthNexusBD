@@ -4,6 +4,9 @@ import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
 import {
   auditQuerySchema,
+  emergencyDeptSchema,
+  emergencyQuerySchema,
+  emergencyReviewSchema,
   idParamSchema,
   listUsersQuerySchema,
   rejectSchema,
@@ -15,6 +18,9 @@ import {
   approveDoctorController,
   approveLabController,
   dashboardController,
+  emergencyDeptController,
+  listEmergencyController,
+  reviewEmergencyController,
   listAuditController,
   listDoctorsController,
   listLabsController,
@@ -60,6 +66,21 @@ adminRouter.post(
   validate(idParamSchema, 'params'),
   validate(suspendSchema),
   suspendUserController,
+)
+
+// Emergency access (v2): review every break-glass; mark emergency-department doctors.
+adminRouter.get('/emergency', validate(emergencyQuerySchema, 'query'), listEmergencyController)
+adminRouter.post(
+  '/emergency/:id/review',
+  validate(idParamSchema, 'params'),
+  validate(emergencyReviewSchema),
+  reviewEmergencyController,
+)
+adminRouter.post(
+  '/doctors/:id/emergency-dept',
+  validate(idParamSchema, 'params'),
+  validate(emergencyDeptSchema),
+  emergencyDeptController,
 )
 
 // System-wide audit log

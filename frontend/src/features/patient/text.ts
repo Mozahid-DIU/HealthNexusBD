@@ -44,6 +44,16 @@ export function notificationText(
       }),
     }
   }
+  if (n.type === 'emergency_access' && p.doctorName && p.reason) {
+    const viaNominees = p.kind === 'nominee_request'
+    return {
+      title: t(viaNominees ? 'patient.notifications.emergencyNomineeTitle' : 'patient.notifications.emergencyTitle'),
+      body: t(viaNominees ? 'patient.notifications.emergencyNomineeBody' : 'patient.notifications.emergencyBody', {
+        doctorName: p.doctorName,
+        reason: p.reason,
+      }),
+    }
+  }
   if (n.type === 'new_record' && p.doctorName && p.diagnosis) {
     return {
       title: t('patient.notifications.newRecordTitle'),
@@ -65,6 +75,9 @@ export function notificationLink(n: PatientNotification): string {
       return n.params?.recordId ? `/patient/records/${encodeURIComponent(n.params.recordId)}` : '/patient/records'
     case 'follow_up':
       return '/patient/records'
+    case 'emergency_access':
+      // Where the patient can see it, and report it if it was not right.
+      return '/patient/audit'
   }
 }
 
@@ -85,6 +98,9 @@ const AUDIT_TEXT: Record<string, TranslationKey> = {
   'grant:session': 'patient.audit.accessGranted',
   'revoke:session': 'patient.audit.accessRevoked',
   'revoke:consent_request': 'patient.audit.requestDenied',
+  'emergency:break_glass': 'patient.audit.brokeGlass',
+  'emergency:nominee_request': 'patient.audit.askedNominees',
+  'update:emergency_reviewed': 'patient.audit.adminReviewed',
 }
 
 const AUDIT_FALLBACK: Record<AuditEntry['action'], TranslationKey> = {
@@ -94,6 +110,7 @@ const AUDIT_FALLBACK: Record<AuditEntry['action'], TranslationKey> = {
   grant: 'patient.audit.otherGrant',
   revoke: 'patient.audit.otherRevoke',
   login: 'patient.audit.otherLogin',
+  emergency: 'patient.audit.otherEmergency',
 }
 
 /** A readable sentence for an audit entry ("Viewed your medical records"). */

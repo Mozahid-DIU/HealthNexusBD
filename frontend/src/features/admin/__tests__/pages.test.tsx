@@ -7,7 +7,7 @@ import { renderRoutes } from '@/test/render'
 import { envelope, mockApi } from '@/test/mockApi'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthUser } from '@/types/api'
-import type { AdminUser, AuditRow, Dashboard, DoctorApplication, LabApplication, Trends, TrendPoint } from '../types'
+import type { AdminUser, AuditRow, Dashboard, DoctorApplication, EmergencyRow, LabApplication, Trends, TrendPoint } from '../types'
 
 const ADMIN: AuthUser = {
   id: 'u-a',
@@ -24,6 +24,7 @@ const DASHBOARD: Dashboard = {
   suspended: 3,
   activeSessions: 4,
   clinical: { records: 310, labReports: 88 },
+  emergency: { awaitingReview: 0, alerts: 0 },
 }
 
 function trends(days: number): Trends {
@@ -322,5 +323,102 @@ describe('admin pages in Bangla', () => {
     await waitFor(() => expect(screen.queryAllByRole('status', { name: 'কনটেন্ট লোড হচ্ছে' })).toHaveLength(0))
     expect(document.body.textContent).not.toMatch(ENGLISH)
     await i18n.changeLanguage('en')
+  })
+})
+
+describe('emergency review', () => {
+  const ROW: EmergencyRow = {
+    id: 'e1',
+    grantedAt: '2026-12-05T02:00:00Z',
+    expiresAt: '2026-12-05T02:30:00Z',
+    reason: 'Unconscious after a road accident, need allergy history',
+    doctor: { id: 'd1', userId: 'u1', fullName: 'Dr. Imran Kabir', bmdcNumber: 'A-27654', isEmergencyDept: false, status: 'active' },
+    patient: { uhid: 'BD-2026-01235', fullName: 'Karim Ahmed' },
+    patientFlaggedAt: '2026-12-05T03:00:00Z',
+    review: null,
+    signals: { overLimit: true, flaggedByPatient: true, repeatPatient: false, noFollowUp: false, nightPattern: true },
+  }
+
+  it('lists break-glass with its reason and warning signs, and records "looks right"', async () => {
+    let reviewed = false
+    const { calls } = backend({
+      'GET /admin/emergency': () => ({ body: envelope(reviewed ? [] : [ROW], meta(reviewed ? 0 : 1)) }),
+      'POST /admin/emergency/e1/review': () => {
+        reviewed = true
+        return { body: envelope({ id: 'e1', outcome: 'ok', doctorSuspended: false }) }
+      },
+    })
+    renderRoutes(routes, '/admin/emergency')
+
+    expect(await screen.findByText('Dr. Imran Kabir')).toBeInTheDocument()
+    expect(screen.getByText(ROW.reason!)).toBeInTheDocument()
+    for (const sign of ['Patient reported it', 'Past the daily limit', 'Often at night']) {
+      expect(screen.getByText(sign)).toBeInTheDocument()
+    }
+    expect(screen.queryByText('Same patient again within 30 days')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }))
+    expect(calls.find((c) => c.path === '/admin/emergency/e1/review')!.body).toEqual({ outcome: 'ok' })
+    expect(await screen.findByText('Marked as right')).toBeInTheDocument()
+    expect(await screen.findByText('Nothing waiting')).toBeInTheDocument()
+  })
+
+  it('needs a note to call it misuse, which suspends the doctor', async () => {
+    const { calls } = backend({
+      'GET /admin/emergency': { body: envelope([ROW], meta(1)) },
+      'POST /admin/emergency/e1/review': { body: envelope({ id: 'e1', outcome: 'misuse', doctorSuspended: true }) },
+    })
+    renderRoutes(routes, '/admin/emergency')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Misuse: Dr. Imran Kabir' }))
+    const confirm = screen.getByRole('button', { name: 'Record misuse and suspend' })
+    expect(confirm).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('What was wrong? (the doctor will be suspended)'), 'Patient was never admitted here')
+    await userEvent.click(confirm)
+
+    expect(calls.find((c) => c.path === '/admin/emergency/e1/review')!.body).toEqual({
+      outcome: 'misuse',
+      note: 'Patient was never admitted here',
+    })
+    expect(await screen.findByText('Misuse recorded; Dr. Imran Kabir is suspended')).toBeInTheDocument()
+  })
+
+  it('shows reviewed ones with their verdict', async () => {
+    const { fetchMock } = backend({
+      'GET /admin/emergency': {
+        body: envelope([{ ...ROW, review: { at: '2026-12-05T05:00:00Z', outcome: 'misuse', note: 'Not admitted' } }], meta(1)),
+      },
+    })
+    renderRoutes(routes, '/admin/emergency?status=reviewed')
+
+    expect(await screen.findByText('Reviewed: misuse')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Looks right' })).not.toBeInTheDocument()
+    expect(queryOf(fetchMock, '/admin/emergency')[0]!.get('status')).toBe('reviewed')
+  })
+
+  it('raises a red alert on the dashboard and counts in the menu', async () => {
+    backend({ 'GET /admin/dashboard': { body: envelope({ ...DASHBOARD, emergency: { awaitingReview: 3, alerts: 1 } }) } })
+    renderRoutes(routes, '/admin')
+
+    expect(await screen.findByText('Emergency access to review')).toBeInTheDocument()
+    expect(screen.getByText('Waiting: 3 · Need a look now: 1.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Review emergencies' })).toHaveAttribute('href', '/admin/emergency')
+    expect(screen.getAllByRole('link', { name: 'Emergency review, 3 waiting' })[0]).toHaveAttribute('href', '/admin/emergency')
+  })
+
+  it('marks an approved doctor as emergency department with a switch', async () => {
+    const active = { ...DOCTOR, isBmdcVerified: true, account: { ...DOCTOR.account, status: 'active' as const }, isEmergencyDept: false }
+    const { calls } = backend({
+      'GET /admin/doctors': { body: envelope([active], meta(1)) },
+      'POST /admin/doctors/d1/emergency-dept': { body: envelope({ id: 'd1', isEmergencyDept: true }) },
+    })
+    renderRoutes(routes, '/admin/verifications?status=active')
+
+    const toggle = await screen.findByRole('switch', { name: 'Emergency department: Dr. Ayesha Karim' })
+    expect(toggle).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(toggle)
+
+    expect(calls.find((c) => c.path === '/admin/doctors/d1/emergency-dept')!.body).toEqual({ enabled: true })
+    expect(await screen.findByText('Marked as emergency department')).toBeInTheDocument()
   })
 })

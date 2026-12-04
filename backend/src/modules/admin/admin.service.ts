@@ -3,6 +3,7 @@ import { prisma } from '../../config/prisma.ts'
 import { AppError } from '../../utils/AppError.ts'
 import { getPagination } from '../../utils/pagination.ts'
 import { writeAudit } from '../../utils/audit.ts'
+import { emergencyCounts } from './admin.emergency.ts'
 import type {
   AuditQuery,
   ListUsersQuery,
@@ -29,6 +30,7 @@ export async function getDashboard() {
     activeSessions,
     records,
     labReports,
+    emergency,
   ] = await Promise.all([
     prisma.user.count({ where: { role: 'patient' } }),
     prisma.user.count({ where: { role: 'doctor' } }),
@@ -39,6 +41,7 @@ export async function getDashboard() {
     prisma.accessSession.count({ where: { status: 'active', expiresAt: { gt: now } } }),
     prisma.medicalRecord.count(),
     prisma.labReport.count(),
+    emergencyCounts(),
   ])
 
   return {
@@ -47,6 +50,7 @@ export async function getDashboard() {
     suspended,
     activeSessions,
     clinical: { records, labReports },
+    emergency,
   }
 }
 
@@ -85,6 +89,7 @@ export async function listDoctors(query: VerificationQuery) {
     specialization: d.specialization,
     isBmdcVerified: d.isBmdcVerified,
     approvedAt: d.approvedAt,
+    isEmergencyDept: d.isEmergencyDept,
     account: d.user,
     registry: inRegistry.get(d.bmdcNumber) ?? null,
   }))

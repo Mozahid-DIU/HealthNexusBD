@@ -16,6 +16,17 @@ export const updateProfileSchema = z
 
 export const addNidSchema = z.object({ nid: nidField })
 
+/** An emergency nominee: someone the patient trusts, reachable on a Bangladeshi mobile. */
+export const addNomineeSchema = z.object({
+  name: z.string().trim().min(2, 'Name is required').max(80),
+  relation: z.string().trim().min(2, 'Relation is required').max(40),
+  phone: z.string().trim().regex(/^01\d{9}$/, 'Phone must be a valid Bangladeshi number (e.g. 01700000000)'),
+})
+
+export const nomineeCodeSchema = z.object({
+  code: z.string().trim().regex(/^\d{6}$/, 'The code must be exactly 6 digits'),
+})
+
 export const listQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),
   limit: z.coerce.number().int().positive().max(100).optional(),
@@ -26,4 +37,5 @@ export const idParamSchema = z.object({
 })
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
+export type AddNomineeInput = z.infer<typeof addNomineeSchema>
 export type ListQuery = z.infer<typeof listQuerySchema>

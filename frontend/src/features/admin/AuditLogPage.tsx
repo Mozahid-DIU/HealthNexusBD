@@ -16,7 +16,7 @@ import { actorContact, describeAudit } from './auditText'
 import { FilterSelect, SearchField } from './filters'
 import type { AuditAction, AuditRow } from './types'
 
-const ACTIONS: AuditAction[] = ['view', 'create', 'update', 'grant', 'revoke', 'login']
+const ACTIONS: AuditAction[] = ['view', 'create', 'update', 'grant', 'revoke', 'emergency', 'login']
 const ACTION_TONE: Record<AuditAction, BadgeTone> = {
   view: 'brand',
   create: 'teal',
@@ -24,6 +24,7 @@ const ACTION_TONE: Record<AuditAction, BadgeTone> = {
   grant: 'success',
   revoke: 'warning',
   login: 'neutral',
+  emergency: 'danger',
 }
 
 function When({ at }: { at: string }) {

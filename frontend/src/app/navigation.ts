@@ -8,6 +8,7 @@ import {
   ScrollText,
   Search,
   ShieldCheck,
+  Siren,
   Stethoscope,
   Upload,
   UserRound,
@@ -18,7 +19,7 @@ import type { TranslationKey } from '@/i18n'
 import type { Role } from '@/types/api'
 
 /** Counts that a nav entry can show beside its label (see `useNavBadges`). */
-export type NavBadge = 'pendingVerifications'
+export type NavBadge = 'pendingVerifications' | 'emergencyReview'
 
 export interface NavItem {
   to: string
@@ -70,6 +71,7 @@ export const NAVIGATION: Record<Role, NavItem[]> = {
   admin: [
     { to: ROLE_HOME.admin, label: 'dashboard.nav.overview', icon: LayoutDashboard, end: true },
     { to: '/admin/verifications', label: 'dashboard.nav.verifications', icon: BadgeCheck, badge: 'pendingVerifications' },
+    { to: '/admin/emergency', label: 'dashboard.nav.emergency', icon: Siren, badge: 'emergencyReview' },
     { to: '/admin/users', label: 'dashboard.nav.users', icon: UsersRound },
     { to: '/admin/audit', label: 'dashboard.nav.auditLog', icon: ScrollText },
   ],

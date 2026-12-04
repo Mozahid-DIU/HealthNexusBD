@@ -2,16 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import {
-  BellOff,
-  CalendarClock,
-  ChevronRight,
-  FlaskConical,
-  KeyRound,
-  ShieldCheck,
-  Stethoscope,
-  type LucideIcon,
-} from 'lucide-react'
+import { BellOff, CalendarClock, ChevronRight, FlaskConical, KeyRound, ShieldCheck, Siren, Stethoscope, type LucideIcon } from 'lucide-react'
 import { PageHeader } from '@/components/layout/dashboard/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui/Feedback'
@@ -29,6 +20,7 @@ const ICONS: Record<NotificationType, LucideIcon> = {
   consent_request: KeyRound,
   access_granted: ShieldCheck,
   new_record: Stethoscope,
+  emergency_access: Siren,
 }
 
 export function NotificationsPage() {

@@ -1,7 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, FlaskConical, ShieldAlert, Stethoscope, UserCheck, UsersRound } from 'lucide-react'
+import { ArrowRight, FlaskConical, ShieldAlert, Siren, Stethoscope, UserCheck, UsersRound } from 'lucide-react'
 import { PageHeader } from '@/components/layout/dashboard/PageHeader'
 import { Card } from '@/components/ui/Card'
 import { Segmented } from '@/components/ui/Segmented'
@@ -52,6 +52,42 @@ function Attention({ doctors, labs }: { doctors: number; labs: number }) {
         className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-navy px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       >
         {t('admin.attention.action')}
+        <ArrowRight aria-hidden className="h-4 w-4" />
+      </Link>
+    </div>
+  )
+}
+
+/** Break-glass waiting for review; red when one is over the limit or reported by the patient. */
+function EmergencyAlert({ count, alerts }: { count: number; alerts: number }) {
+  const { t } = useTranslation()
+  const lang = useLanguage()
+  const loud = alerts > 0
+  return (
+    <div
+      role="status"
+      className={`mb-6 flex flex-col gap-4 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center ${
+        loud ? 'border-red-300 bg-linear-to-r from-red-50 to-white' : 'border-line bg-white'
+      }`}
+    >
+      <div className="flex min-w-0 flex-1 gap-4">
+        <span
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${loud ? 'bg-red-600 text-white' : 'bg-red-50 text-red-600'}`}
+        >
+          <Siren aria-hidden className="h-5 w-5" />
+        </span>
+        <div className="min-w-0">
+          <p className="font-bold text-ink">{t('admin.emergencyAlert.title')}</p>
+          <p className="text-sm text-body">
+            {t('admin.emergencyAlert.body', { count: formatNumber(count, lang), alerts: formatNumber(alerts, lang) })}
+          </p>
+        </div>
+      </div>
+      <Link
+        to="/admin/emergency"
+        className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-600"
+      >
+        {t('admin.emergencyAlert.action')}
         <ArrowRight aria-hidden className="h-4 w-4" />
       </Link>
     </div>
@@ -130,6 +166,9 @@ export function AdminHome() {
   return (
     <>
       {header}
+      {d.emergency && d.emergency.awaitingReview > 0 && (
+        <EmergencyAlert count={d.emergency.awaitingReview} alerts={d.emergency.alerts} />
+      )}
       {pending > 0 && <Attention doctors={d.pending.doctors} labs={d.pending.labs} />}
 
       <div className={`grid gap-4 transition-opacity sm:grid-cols-2 lg:grid-cols-4 ${trends.isPlaceholderData ? 'opacity-70' : ''}`}>

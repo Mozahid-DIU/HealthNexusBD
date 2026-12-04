@@ -92,6 +92,9 @@ export const en = {
     noResetRequest: 'No active reset request. Please start again.',
     phoneNotVerified: 'Your phone verification has expired. Please verify the number again.',
     otpLocked: 'Too many wrong tries for this code. Send a new code and try again.',
+    noNominee: 'This patient has no confirmed nominee. Use break-glass instead.',
+    detailedReasonRequired: 'You have used emergency access often today. Describe the emergency in at least 60 characters.',
+    emergencyReadOnly: 'Emergency access is read-only. Ask for the patient’s consent to record a visit or prescribe.',
     nidAlreadySaved: 'Your NID is already saved. Contact support to change it.',
     notFoundTitle: 'Page not found',
     notFoundBody: 'The page you are looking for does not exist or has moved.',
@@ -232,6 +235,7 @@ export const en = {
       verifications: 'Verifications',
       users: 'Users',
       auditLog: 'Audit log',
+      emergency: 'Emergency review',
       waiting: '{{count}} waiting',
     },
     assistant: {

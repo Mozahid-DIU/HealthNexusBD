@@ -231,6 +231,7 @@ export async function getAudit(userId: string, query: ListQuery) {
     }),
   ])
 
+  const emergencies = await emergencySessionsFor(p.id, logs.map((l) => l.resource))
   const data = logs.map((log) => ({
     id: log.id,
     action: log.action,
@@ -238,9 +239,54 @@ export async function getAudit(userId: string, query: ListQuery) {
     role: log.actor.role,
     resource: log.resource,
     at: log.createdAt,
+    // Set on the entry that opened emergency access, so the page can mark it and offer
+    // "this was not right".
+    emergency: emergencies.get(sessionIdOf(log.resource) ?? '') ?? null,
   }))
 
   return { data, meta: { total, page, limit } }
+}
+
+/** "break_glass:<id>" and "session:<id>" entries name the access session they opened. */
+function sessionIdOf(resource: string | null): string | null {
+  const match = resource?.match(/^(?:break_glass|session):([0-9a-f-]{36})$/)
+  return match?.[1] ?? null
+}
+
+/** The emergency sessions (break-glass or via a nominee) among these audit entries. */
+async function emergencySessionsFor(patientId: string, resources: Array<string | null>) {
+  const ids = [...new Set(resources.map(sessionIdOf).filter((id): id is string => id !== null))]
+  const sessions = ids.length
+    ? await prisma.accessSession.findMany({
+        where: { id: { in: ids }, patientId, kind: { in: ['emergency', 'nominee'] } },
+        select: { id: true, kind: true, reason: true, patientFlaggedAt: true },
+      })
+    : []
+  return new Map(
+    sessions.map((s) => [s.id, { sessionId: s.id, kind: s.kind, reason: s.reason, flaggedAt: s.patientFlaggedAt }]),
+  )
+}
+
+/**
+ * The patient says an emergency access to their record was not right. Flagged sessions
+ * go to the top of the admin's review list. Once per session.
+ */
+export async function flagEmergency(userId: string, sessionId: string, ip?: string | null) {
+  const p = await getPatientOrThrow(userId)
+  const session = await prisma.accessSession.findFirst({
+    where: { id: sessionId, patientId: p.id, kind: { in: ['emergency', 'nominee'] } },
+    select: { id: true, patientFlaggedAt: true },
+  })
+  if (!session) throw AppError.notFound('Emergency access not found')
+
+  const flagged = await prisma.accessSession.updateMany({
+    where: { id: session.id, patientFlaggedAt: null },
+    data: { patientFlaggedAt: new Date() },
+  })
+  if (flagged.count === 0) throw AppError.conflict('You have already reported this access')
+
+  await writeAudit({ actorUserId: userId, action: 'update', resource: `emergency_flagged:${session.id}`, ipAddress: ip ?? null })
+  return { sessionId: session.id, flagged: true as const }
 }
 
 // ---------------------------------------------------------------- notifications (FR-21)

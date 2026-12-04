@@ -3,6 +3,7 @@ import { asyncHandler } from '../../utils/asyncHandler.ts'
 import { sendPdf, sendSuccess } from '../../utils/apiResponse.ts'
 import { AppError } from '../../utils/AppError.ts'
 import * as patientService from './patient.service.ts'
+import * as nomineeService from './nominee.service.ts'
 import type { ListQuery } from './patient.schema.ts'
 
 function userId(req: Request): string {
@@ -25,6 +26,32 @@ export const updateProfileController = asyncHandler(async (req: Request, res: Re
 
 export const addNidController = asyncHandler(async (req: Request, res: Response) => {
   return sendSuccess(res, await patientService.addNid(userId(req), req.body.nid, req.ip), 201)
+})
+
+// ---- emergency nominees and flags (v2)
+
+export const listNomineesController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await nomineeService.listNominees(userId(req)))
+})
+
+export const addNomineeController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await nomineeService.addNominee(userId(req), req.body, req.ip), 201)
+})
+
+export const resendNomineeCodeController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await nomineeService.resendNomineeCode(userId(req), req.params.id!))
+})
+
+export const verifyNomineeController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await nomineeService.verifyNominee(userId(req), req.params.id!, req.body.code, req.ip))
+})
+
+export const removeNomineeController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await nomineeService.removeNominee(userId(req), req.params.id!, req.ip))
+})
+
+export const flagEmergencyController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await patientService.flagEmergency(userId(req), req.params.id!, req.ip))
 })
 
 export const getRecordsController = asyncHandler(async (req: Request, res: Response) => {

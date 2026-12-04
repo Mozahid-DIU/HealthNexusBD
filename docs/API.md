@@ -46,6 +46,16 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 > OTP is **entered on the doctor's screen** (patient shares the code). Attempts capped,
 > expiry enforced, session auto-expires. Every grant/revoke is audited.
 
+**Emergency access (v2)**, for a patient who cannot share the code. Never refused, always visible:
+
+| Method | Path | Access | Purpose |
+|--------|------|--------|---------|
+| POST | `/emergency/nominee` | 🔒 [doctor] | `{ uhid, reason }` (reason ≥ 20 chars, ≥ 3 words). Texts a code to the patient's **confirmed nominees**; the doctor enters it at `/verify` and gets a normal session (`kind: "nominee"`). `409 NO_NOMINEE` if none. |
+| POST | `/emergency/break-glass` | 🔒 [doctor] | `{ uhid, reason }`. Opens a **30-minute, read-only** session at once (`kind: "emergency"`). Beyond the daily allowance (2; 10 for emergency-department doctors) the reason must be ≥ 60 chars (`400 DETAILED_REASON_REQUIRED`), then access opens and is flagged `overLimit`. The patient (with the reason) and nominees get an SMS; the patient also gets an in-app notice. |
+
+> Break-glass is read-only: recording a visit, a prescription or an AI summary answers `403 EMERGENCY_READ_ONLY`
+> unless a consent or nominee session is also open. Every use waits for an admin's review.
+
 ---
 
 ## Patient — `/api/patient` 🔒 [patient]
@@ -54,6 +64,12 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 |--------|------|---------|
 | GET | `/profile` | Own profile (UHID, allergies, chronic diseases, blood group). |
 | PATCH | `/profile` | Update editable fields. |
+| GET | `/nominees` | The patient's emergency nominees (at most 2). |
+| POST | `/nominees` | `{ name, relation, phone }`: name a nominee; a code goes to **their** phone. Counts only once confirmed. |
+| POST | `/nominees/:id/code` | Send the nominee a new code. |
+| POST | `/nominees/:id/verify` | `{ code }`: confirm the nominee. |
+| DELETE | `/nominees/:id` | Remove a nominee. |
+| POST | `/emergency/:id/flag` | "This was not right": report an emergency session to the admin (once). |
 | POST | `/profile/nid` | `{ nid }` (10–17 digits): add an NID to an account made without one. Set once (409 if already saved, or used by another account). Stored encrypted; audited. |
 | GET | `/records` | Own medical records (paginated, decrypted). |
 | GET | `/records/:id` | One record + prescription + AI summary. |
@@ -125,6 +141,9 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 | GET | `/users` | All users (filter by role/status, paginated). |
 | POST | `/users/:id/suspend` | Suspend / reactivate a user. |
 | GET | `/audit` | System-wide audit log (paginated, filterable). |
+| GET | `/emergency?status=pending\|reviewed\|all` | Break-glass review queue with warning signs: over the limit, reported by the patient, same patient again within 30 days, no visit recorded within a day, a night-time pattern. |
+| POST | `/emergency/:id/review` | `{ outcome: "ok" \| "misuse", note? }`. Misuse needs a note, suspends the doctor (signed out at once) and ends that access. Reviewed once. |
+| POST | `/doctors/:id/emergency-dept` | `{ enabled }`: mark a doctor as emergency department (higher daily allowance). |
 
 ---
 

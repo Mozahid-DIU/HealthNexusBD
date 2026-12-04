@@ -51,6 +51,7 @@ const ADMIN_PAGES: RouteObject[] = [
   { path: 'verifications', lazy: adminPage(() => import('@/features/admin/VerificationsPage'), 'VerificationsPage') },
   { path: 'users', lazy: adminPage(() => import('@/features/admin/UsersPage'), 'UsersPage') },
   { path: 'audit', lazy: adminPage(() => import('@/features/admin/AuditLogPage'), 'AuditLogPage') },
+  { path: 'emergency', lazy: adminPage(() => import('@/features/admin/EmergencyPage'), 'EmergencyPage') },
 ]
 
 /** Lab pages, relative to /lab, behind the "pending verification" gate. */

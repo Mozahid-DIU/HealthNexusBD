@@ -46,14 +46,18 @@ function Brand({ user }: { user: AuthUser }) {
  * the admin dashboard's cache entry, so the badge and the page always agree).
  */
 function useNavBadges(role: Role): Partial<Record<NavBadge, number>> {
-  const pending = useQuery({
+  const counts = useQuery({
     queryKey: adminKeys.dashboard(),
-    queryFn: () => api.get<{ pending: { doctors: number; labs: number } }>('/admin/dashboard'),
-    select: (res) => res.data.pending.doctors + res.data.pending.labs,
+    queryFn: () =>
+      api.get<{ pending: { doctors: number; labs: number }; emergency?: { awaitingReview: number } }>('/admin/dashboard'),
+    select: (res) => ({
+      pendingVerifications: res.data.pending.doctors + res.data.pending.labs,
+      emergencyReview: res.data.emergency?.awaitingReview ?? 0,
+    }),
     enabled: role === 'admin',
     refetchInterval: 60_000,
   })
-  return { pendingVerifications: pending.data }
+  return counts.data ?? {}
 }
 
 function NavList({ user, onNavigate }: { user: AuthUser; onNavigate?: () => void }) {

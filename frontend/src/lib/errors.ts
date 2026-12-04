@@ -18,6 +18,9 @@ const BY_CODE: Partial<Record<NonNullable<ApiError['code']>, TranslationKey>> = 
   SMS_UNAVAILABLE: 'errors.smsUnavailable',
   PHONE_NOT_VERIFIED: 'errors.phoneNotVerified',
   OTP_LOCKED: 'errors.otpLocked',
+  NO_NOMINEE: 'errors.noNominee',
+  DETAILED_REASON_REQUIRED: 'errors.detailedReasonRequired',
+  EMERGENCY_READ_ONLY: 'errors.emergencyReadOnly',
 }
 
 /** Known backend messages → translated text. Anything unmatched is shown as sent. */

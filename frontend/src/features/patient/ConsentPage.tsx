@@ -111,6 +111,11 @@ export function ConsentPage() {
                 {pending.map((req) => (
                   <li key={req.requestId} className="rounded-xl border border-amber-200 bg-amber-50/50 p-4">
                     <DoctorLine doctor={req.doctor} />
+                    {req.sentTo === 'nominee' && (
+                      <p className="mt-2">
+                        <Badge tone="danger">{t('patient.consent.sentToNominees')}</Badge>
+                      </p>
+                    )}
                     <dl className="mt-3 space-y-1 text-sm">
                       <div className="flex gap-2">
                         <dt className="font-semibold text-slate">{t('patient.consent.reason')}:</dt>
@@ -156,6 +161,18 @@ export function ConsentPage() {
                             : t('patient.consent.minutesLeft', { minutes: formatNumber(minutes, lang) })}
                         </Badge>
                       </div>
+                      {session.kind && session.kind !== 'consent' && (
+                        <div className="mt-2 space-y-1">
+                          <Badge tone="danger">
+                            {session.kind === 'emergency' ? t('patient.consent.emergencySession') : t('patient.consent.nomineeSession')}
+                          </Badge>
+                          {session.reason && (
+                            <p className="text-sm text-body">
+                              <span className="font-semibold text-slate">{t('patient.consent.reason')}:</span> {session.reason}
+                            </p>
+                          )}
+                        </div>
+                      )}
                       <p className="mt-2 text-xs text-slate">
                         {t('patient.consent.granted', { time: formatDateTime(session.grantedAt, lang) })}
                       </p>

@@ -11,6 +11,7 @@ import type {
   NotificationInbox,
   PatientProfileDetail,
   ProfileUpdate,
+  Nominee,
 } from './types'
 
 export const PAGE_SIZE = 10
@@ -30,6 +31,7 @@ export const patientKeys = {
   notifications: (page: number, limit = PAGE_SIZE) => ['patient', 'notifications', page, limit] as const,
   notificationsAll: () => ['patient', 'notifications'] as const,
   consent: () => ['patient', 'consent'] as const,
+  nominees: () => ['patient', 'nominees'] as const,
 }
 
 const page = (p: number, limit = PAGE_SIZE) => `page=${p}&limit=${limit}`
@@ -67,4 +69,16 @@ export const patientApi = {
     api.post<{ requestId: string }>(`/consent/requests/${encodeURIComponent(requestId)}/deny`),
   revokeSession: (sessionId: string) =>
     api.post<{ sessionId: string }>(`/consent/sessions/${encodeURIComponent(sessionId)}/revoke`),
+
+  // Emergency nominees and reports (v2)
+  nominees: () => api.get<Nominee[]>('/patient/nominees'),
+  addNominee: (body: { name: string; relation: string; phone: string }) =>
+    api.post<{ nominee: Nominee; expiresInMinutes: number; devOtp?: string }>('/patient/nominees', body),
+  resendNomineeCode: (id: string) =>
+    api.post<{ expiresInMinutes: number; devOtp?: string }>(`/patient/nominees/${encodeURIComponent(id)}/code`),
+  verifyNominee: (id: string, code: string) =>
+    api.post<Nominee>(`/patient/nominees/${encodeURIComponent(id)}/verify`, { code }),
+  removeNominee: (id: string) => api.delete<{ id: string }>(`/patient/nominees/${encodeURIComponent(id)}`),
+  flagEmergency: (sessionId: string) =>
+    api.post<{ sessionId: string }>(`/patient/emergency/${encodeURIComponent(sessionId)}/flag`),
 }

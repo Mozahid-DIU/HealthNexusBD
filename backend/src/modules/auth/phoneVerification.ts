@@ -82,13 +82,23 @@ function mayShowCode(phone: string, forOwnAccount: boolean): boolean {
   return forOwnAccount && isDemoNumber(phone)
 }
 
-/** Text a new code to `phone`. Throws 429 when asked too often, 503 when the SMS fails. */
-async function sendPhoneCode(phone: string, forOwnAccount: boolean): Promise<CodeSent> {
+export interface SendCodeOptions {
+  /** The signed-in owner of the number is asking (see mayShowCode). */
+  forOwnAccount: boolean
+  /** The SMS text for a code; defaults to the plain verification message. */
+  sms?: (code: string) => string
+}
+
+/**
+ * Text a new code to `phone`. Throws 429 when asked too often, 503 when the SMS fails.
+ * Also used to verify a patient's emergency nominee (patient/nominee.service.ts).
+ */
+export async function sendPhoneCode(phone: string, options: SendCodeOptions): Promise<CodeSent> {
   const code = generateOtpCode()
   const id = await storeCode(phone, await hashOtp(code))
 
   try {
-    await sendSms(phone, verificationSms(code), 'phone verification')
+    await sendSms(phone, (options.sms ?? verificationSms)(code), 'phone verification')
   } catch (err) {
     if (!(err instanceof SmsError)) throw err
     // Removed, not retired: a code that never arrived must not count toward the limits.
@@ -99,7 +109,7 @@ async function sendPhoneCode(phone: string, forOwnAccount: boolean): Promise<Cod
 
   return {
     expiresInMinutes: env.OTP_TTL_MINUTES,
-    ...(mayShowCode(phone, forOwnAccount) ? { devOtp: code } : {}),
+    ...(mayShowCode(phone, options.forOwnAccount) ? { devOtp: code } : {}),
   }
 }
 
@@ -107,7 +117,7 @@ async function sendPhoneCode(phone: string, forOwnAccount: boolean): Promise<Cod
  * Check a code for `phone` and mark it verified. Every guess uses up an attempt first,
  * atomically, so parallel guesses cannot exceed OTP_MAX_ATTEMPTS. Returns the row id.
  */
-async function checkCode(phone: string, code: string): Promise<string> {
+export async function checkPhoneCode(phone: string, code: string): Promise<string> {
   const row = await prisma.phoneVerification.findFirst({
     where: { phone, usedAt: null, verifiedAt: null },
     orderBy: { createdAt: 'desc' },
@@ -138,12 +148,12 @@ async function checkCode(phone: string, code: string): Promise<string> {
 export async function startRegistration(phone: string): Promise<CodeSent> {
   const taken = await prisma.user.findUnique({ where: { phone }, select: { id: true } })
   if (taken) throw AppError.conflict('An account with this phone number already exists')
-  return sendPhoneCode(phone, false)
+  return sendPhoneCode(phone, { forOwnAccount: false })
 }
 
 /** Step 2: the right code returns the token that step 3 (/auth/register) needs. */
 export async function confirmRegistration(phone: string, code: string) {
-  const id = await checkCode(phone, code)
+  const id = await checkPhoneCode(phone, code)
   const token = crypto.randomBytes(32).toString('base64url')
   await prisma.phoneVerification.update({ where: { id }, data: { tokenHash: sha256(token) } })
   return { phoneToken: token, expiresInMinutes: REGISTRATION_TOKEN_TTL_MINUTES }
@@ -182,12 +192,12 @@ async function accountPhone(userId: string) {
 
 /** An account made before v2 asks for a code to confirm its number. */
 export async function sendAccountCode(userId: string): Promise<CodeSent> {
-  return sendPhoneCode(await accountPhone(userId), true)
+  return sendPhoneCode(await accountPhone(userId), { forOwnAccount: true })
 }
 
 export async function verifyAccountPhone(userId: string, code: string, ipAddress?: string | null) {
   const phone = await accountPhone(userId)
-  const id = await checkCode(phone, code)
+  const id = await checkPhoneCode(phone, code)
   const now = new Date()
   await prisma.$transaction([
     prisma.phoneVerification.update({ where: { id }, data: { usedAt: now } }),

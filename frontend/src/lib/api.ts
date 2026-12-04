@@ -22,6 +22,9 @@ export type ApiErrorCode =
   | 'SMS_UNAVAILABLE'
   | 'PHONE_NOT_VERIFIED'
   | 'OTP_LOCKED'
+  | 'NO_NOMINEE'
+  | 'DETAILED_REASON_REQUIRED'
+  | 'EMERGENCY_READ_ONLY'
   | 'NETWORK'
 
 /** Thrown on any failed request; carries the HTTP status (0 = no response) and code. */
@@ -214,6 +217,7 @@ export const api = {
   get: <T>(path: string) => request<T>('GET', path),
   post: <T>(path: string, body?: unknown) => request<T>('POST', path, { body }),
   patch: <T>(path: string, body?: unknown) => request<T>('PATCH', path, { body }),
+  delete: <T>(path: string) => request<T>('DELETE', path),
   blob,
 }
 

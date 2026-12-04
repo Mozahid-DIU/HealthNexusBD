@@ -16,6 +16,7 @@ import { toast } from '@/stores/toast'
 import { adminApi, adminKeys } from './api'
 import type { AccountStatus, DoctorApplication, LabApplication } from './types'
 import { ApplicationCard, type Application } from './verifications/ApplicationCard'
+import { EmergencyDeptSwitch } from './verifications/EmergencyDeptSwitch'
 import { RejectDialog } from './verifications/RejectDialog'
 
 type Kind = 'doctor' | 'lab'
@@ -46,6 +47,7 @@ function useApplications(kind: Kind, status: AccountStatus, page: number) {
     account: d.account,
     registryLabel: t('admin.verify.bmdcRegistry'),
     registry: d.registry && { name: d.registry.fullName, detail: d.registry.specialization },
+    emergencyDept: d.isEmergencyDept ?? false,
   })
   const fromLab = (l: LabApplication): Application => ({
     id: l.id,
@@ -162,7 +164,17 @@ export function VerificationsPage() {
           <>
             <ul className={`space-y-4 transition-opacity ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
               {items.map((app) => (
-                <ApplicationCard key={app.id} app={app} onApprove={() => setApproving(app)} onReject={() => setRejecting(app)} />
+                <ApplicationCard
+                  key={app.id}
+                  app={app}
+                  onApprove={() => setApproving(app)}
+                  onReject={() => setRejecting(app)}
+                  extra={
+                    app.kind === 'doctor' && (
+                      <EmergencyDeptSwitch doctorId={app.id} name={app.name} on={app.emergencyDept ?? false} />
+                    )
+                  }
+                />
               ))}
             </ul>
             {meta && <Pagination meta={meta} onPageChange={setPage} disabled={query.isFetching} />}

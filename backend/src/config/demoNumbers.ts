@@ -12,6 +12,8 @@ export const DEMO_PHONE_NUMBERS: ReadonlySet<string> = new Set([
   '01720000001', '01720000002', '01720000003', '01720000004', '01720000005',
   // Patients (the first one is replaced by the owner's real number via SEED_OWNER_*)
   '01810000001', '01810000002', '01810000003', '01810000004', '01810000005', '01810000006', '01810000007', '01810000008',
+  // Emergency nominees (v2)
+  '01910000001', '01910000002',
 ])
 
 export function isDemoNumber(phone: string): boolean {

@@ -7,6 +7,8 @@ import type {
   AuditRow,
   Dashboard,
   DoctorApplication,
+  EmergencyRow,
+  EmergencyStatus,
   LabApplication,
   RangeDays,
   Trends,
@@ -40,6 +42,8 @@ export const adminKeys = {
   labs: (status: AccountStatus, page: number) => ['admin', 'applications', 'labs', status, page] as const,
   users: (filters?: UserFilters) => (filters ? (['admin', 'users', filters] as const) : (['admin', 'users'] as const)),
   audit: (filters?: AuditFilters) => (filters ? (['admin', 'audit', filters] as const) : (['admin', 'audit'] as const)),
+  emergency: (status?: EmergencyStatus, page?: number) =>
+    status === undefined ? (['admin', 'emergency'] as const) : (['admin', 'emergency', status, page ?? 1] as const),
 }
 
 /** Only the filters that are set, as a query string. */
@@ -66,6 +70,16 @@ export const adminApi = {
   users: (f: UserFilters) => api.get<AdminUser[]>(`/admin/users?${qs({ q: f.q, role: f.role, status: f.status, page: f.page, limit: PAGE_SIZE })}`),
   setSuspended: (userId: string, suspend: boolean) =>
     api.post<{ id: string; status: AccountStatus }>(`/admin/users/${id(userId)}/suspend`, { suspend }),
+
+  emergency: (status: EmergencyStatus, page: number) =>
+    api.get<EmergencyRow[]>(`/admin/emergency?${qs({ status, page, limit: PAGE_SIZE })}`),
+  reviewEmergency: (sessionId: string, outcome: 'ok' | 'misuse', note?: string) =>
+    api.post<{ id: string; outcome: 'ok' | 'misuse'; doctorSuspended: boolean }>(`/admin/emergency/${id(sessionId)}/review`, {
+      outcome,
+      ...(note ? { note } : {}),
+    }),
+  setEmergencyDept: (doctorId: string, enabled: boolean) =>
+    api.post<{ id: string; isEmergencyDept: boolean }>(`/admin/doctors/${id(doctorId)}/emergency-dept`, { enabled }),
 
   audit: (f: AuditFilters) =>
     api.get<AuditRow[]>(`/admin/audit?${qs({ q: f.q, action: f.action, exclude: f.exclude, page: f.page, limit: f.limit ?? PAGE_SIZE })}`),

@@ -1,6 +1,6 @@
 # HealthNexus BD — Version 2 Plan
 
-> **অবস্থা:** Phase ১ শেষ (`v2` branch, ২০২৬-১২-০৪)। Phase ২ বাকি। কিছুই merge বা live হয়নি।
+> **অবস্থা:** Phase ১ আর ২ শেষ (`v2` branch, ২০২৬-১২-০৪)। Phase ৩ (app) বাকি। কিছুই merge বা live হয়নি।
 > **কী আছে:** রোগীর registration সহজ করা, জরুরি অবস্থায় access (nominee আর break-glass), রোগীর Android app।
 > **কী নেই (পরে হবে):** family account, ওষুধের reminder, offline emergency card, বাংলায় কথা বলা assistant।
 
@@ -117,7 +117,7 @@ Break-glass-এর ক্ষেত্রে admin যাচাই করেন�
 ### খ) Break-glass-এর নিয়ম
 - শুধু **verified doctor**, আর **কারণ লেখা বাধ্যতামূলক**। কারণ সর্বনিম্ন ২০ অক্ষর, "emergency" লিখে পার পাওয়া যাবে না।
 - **৩০ মিনিট, শুধু পড়া।** নতুন visit বা prescription লেখা যাবে না।
-  - ⚠️ **তোমার সিদ্ধান্ত বাকি:** জরুরি অবস্থায় doctor চিকিৎসার record লিখতে পারবেন কিনা।
+  - সিদ্ধান্ত (২০২৬-১২-০৪): শুধু পড়া। লিখতে হলে doctor অনুমতি চাইবেন (break-glass চলাকালীনও চাওয়া যায়)।
 - **কোনো সময় বাধা দেওয়া হবে না।** সংখ্যার সীমা পার হলে শুধু নজরদারি বাড়বে:
 
 | একদিনে কতবার | কী হবে |
@@ -191,6 +191,16 @@ Break-glass-এর ক্ষেত্রে admin যাচাই করেন�
 - রোগী অচেতন থাকলেও doctor দুই পথেই তথ্য পান
 - প্রতিটা emergency access রোগী জানেন, আর admin-এর তালিকায় ওঠে
 - সব test pass
+
+### যা হয়েছে (২০২৬-১২-০৪)
+- Migration `20261206120000_emergency_access`: `nominees` table, `access_sessions.kind/reason/over_limit/patient_flagged_at/review_*`, `otp_tokens.sent_to`, `doctors.is_emergency_dept`, enum `emergency` আর `emergency_access`।
+- Plan-এর সব API। Break-glass session আর তার audit entry এক transaction-এ, doctor-প্রতি lock নিয়ে (সীমা একসাথে আসা অনুরোধেও ঠিক থাকে)।
+- Nominee-কোডের সীমা: doctor-প্রতি ঘণ্টায় ১০টা, একই রোগীর জন্য ঘণ্টায় ৩টা (গণহারে SMS বা কোড আন্দাজ ঠেকাতে)। Break-glass-এ কোনো সীমা নেই।
+- Break-glass চলাকালীন doctor অনুমতি চাইতে পারেন; অনুমতি পেলে emergency session শেষ হয়ে সাধারণ session চলে।
+- Admin "Emergency review" পাতা: সন্দেহের চিহ্ন (সীমা পার, রোগীর রিপোর্ট, ৩০ দিনে একই রোগী, এক দিনে কোনো ভিজিট নেই, রাতে বারবার)। অপব্যবহারে doctor suspend আর তাঁর সব খোলা session বন্ধ।
+- Frontend: doctor-এর Emergency panel আর read-only chart, রোগীর nominee card, access log-এ লাল চিহ্ন আর "এটা ঠিক হয়নি", consent পাতার badge, admin-এর যাচাই পাতা, dashboard সতর্কবার্তা, menu-তে সংখ্যা, emergency department switch।
+- Test: backend ৫২৩টা, frontend ৩৭৭টা, সব pass। Coverage lines ৯৬.৯১%, branches ৮৪.৫৪%।
+
 
 ---
 

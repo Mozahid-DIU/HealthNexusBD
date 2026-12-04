@@ -4,7 +4,8 @@ import { sendSuccess } from '../../utils/apiResponse.ts'
 import { AppError } from '../../utils/AppError.ts'
 import * as adminService from './admin.service.ts'
 import { getTrends } from './admin.trends.ts'
-import type { AuditQuery, ListUsersQuery, TrendsQuery, VerificationQuery } from './admin.schema.ts'
+import * as emergency from './admin.emergency.ts'
+import type { AuditQuery, EmergencyQuery, ListUsersQuery, TrendsQuery, VerificationQuery } from './admin.schema.ts'
 
 function adminId(req: Request): string {
   if (!req.user) throw AppError.unauthorized()
@@ -74,4 +75,19 @@ export const suspendUserController = asyncHandler(async (req: Request, res: Resp
 export const listAuditController = asyncHandler(async (req: Request, res: Response) => {
   const { data, meta } = await adminService.listAudit(query<AuditQuery>(req))
   return sendSuccess(res, data, 200, meta)
+})
+
+// --- emergency access review (v2) ---
+
+export const listEmergencyController = asyncHandler(async (req: Request, res: Response) => {
+  const { data, meta } = await emergency.listEmergencyAccess(query<EmergencyQuery>(req))
+  return sendSuccess(res, data, 200, meta)
+})
+
+export const reviewEmergencyController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await emergency.reviewEmergencyAccess(adminId(req), req.params.id!, req.body, req.ip))
+})
+
+export const emergencyDeptController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await emergency.setEmergencyDept(adminId(req), req.params.id!, req.body.enabled, req.ip))
 })

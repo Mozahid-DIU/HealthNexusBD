@@ -88,7 +88,7 @@ export interface LabReport {
   uploadedAt: string
 }
 
-export type AuditAction = 'view' | 'create' | 'update' | 'grant' | 'revoke' | 'login'
+export type AuditAction = 'view' | 'create' | 'update' | 'grant' | 'revoke' | 'login' | 'emergency'
 
 export interface AuditEntry {
   id: string
@@ -97,9 +97,35 @@ export interface AuditEntry {
   role: 'patient' | 'doctor' | 'lab' | 'admin'
   resource: string | null
   at: string
+  /** Set on the entry that opened emergency access (break-glass or via a nominee). */
+  emergency?: EmergencyInfo | null
 }
 
-export type NotificationType = 'lab_report' | 'follow_up' | 'consent_request' | 'access_granted' | 'new_record'
+export interface EmergencyInfo {
+  sessionId: string
+  kind: 'emergency' | 'nominee'
+  reason: string | null
+  /** When the patient reported it as not right. */
+  flaggedAt: string | null
+}
+
+/** Someone the patient trusts to pass an emergency code to a doctor. */
+export interface Nominee {
+  id: string
+  name: string
+  relation: string
+  phone: string
+  verifiedAt: string | null
+  createdAt: string
+}
+
+export type NotificationType =
+  | 'lab_report'
+  | 'follow_up'
+  | 'consent_request'
+  | 'access_granted'
+  | 'new_record'
+  | 'emergency_access'
 
 export interface PatientNotification {
   id: string
@@ -127,6 +153,8 @@ export interface PendingRequest {
   requestId: string
   doctor: ConsentDoctor
   reason: string | null
+  /** 'nominee': an emergency code sent to the patient's nominees. */
+  sentTo?: 'patient' | 'nominee'
   requestedAt: string
   expiresAt: string
 }
@@ -136,6 +164,8 @@ export interface ActiveSession {
   doctor: ConsentDoctor
   grantedAt: string
   expiresAt: string
+  kind?: 'consent' | 'nominee' | 'emergency'
+  reason?: string | null
 }
 
 export interface ConsentActivity {

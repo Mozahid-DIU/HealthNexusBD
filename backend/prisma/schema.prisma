@@ -41,6 +41,25 @@ enum AuditAction {
   grant
   revoke
   login
+  emergency // v2: break-glass, or an emergency code sent to the patient's nominees
+}
+
+/// How a doctor's access to a patient was opened (v2).
+enum AccessKind {
+  consent // the patient shared the SMS code
+  nominee // in an emergency, one of the patient's verified nominees shared it
+  emergency // break-glass: opened without a code, read-only, reviewed by an admin
+}
+
+enum ReviewOutcome {
+  ok
+  misuse
+}
+
+/// Who an access code was texted to.
+enum OtpRecipient {
+  patient
+  nominee
 }
 
 enum AdminLevel {
@@ -92,6 +111,24 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+/// Someone the patient trusts to consent for them in an emergency (v2). No account:
+/// they can only pass an emergency code on to the doctor. Counts only once verified,
+/// i.e. once they proved the phone is theirs with an SMS code.
+model Nominee {
+  id         String    @id @default(uuid()) @db.Uuid
+  patientId  String    @map("patient_id") @db.Uuid
+  name       String
+  relation   String
+  phone      String
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, phone])
+  @@map("nominees")
+}
+
 /// A one-time SMS code that proves someone holds a phone number (registration, or an
 /// existing account confirming its number). Verified codes for registration also carry
 /// a single-use token that /auth/register consumes.
@@ -134,18 +171,21 @@ model Patient {
   labReports     LabReport[]
   auditSubjects  AuditLog[]      @relation("SubjectLogs")
   notifications  Notification[]
+  nominees       Nominee[]
 
   @@map("patients")
 }
 
 model Doctor {
-  id             String    @id @default(uuid()) @db.Uuid
-  userId         String    @unique @map("user_id") @db.Uuid
-  bmdcNumber     String    @unique @map("bmdc_number")
-  fullName       String    @map("full_name")
-  specialization String?
-  isBmdcVerified Boolean   @default(false) @map("is_bmdc_verified")
-  approvedAt     DateTime? @map("approved_at") @db.Timestamptz(6)
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @unique @map("user_id") @db.Uuid
+  bmdcNumber      String    @unique @map("bmdc_number")
+  fullName        String    @map("full_name")
+  specialization  String?
+  isBmdcVerified  Boolean   @default(false) @map("is_bmdc_verified")
+  approvedAt      DateTime? @map("approved_at") @db.Timestamptz(6)
+  /// Set by an admin: emergency-department doctors have a higher daily break-glass allowance.
+  isEmergencyDept Boolean   @default(false) @map("is_emergency_dept")
 
   user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
   medicalRecords MedicalRecord[]
@@ -279,26 +319,42 @@ model AccessSession {
   grantedAt DateTime      @default(now()) @map("granted_at") @db.Timestamptz(6)
   expiresAt DateTime      @map("expires_at") @db.Timestamptz(6)
 
+  // ---- v2 emergency access
+  kind             AccessKind     @default(consent)
+  /// Why the doctor needed emergency access (required for nominee and break-glass).
+  reason           String?
+  /// Break-glass beyond the doctor's daily allowance: allowed, but flagged at once.
+  overLimit        Boolean        @default(false) @map("over_limit")
+  /// The patient said this emergency access was not right.
+  patientFlaggedAt DateTime?      @map("patient_flagged_at") @db.Timestamptz(6)
+  reviewedAt       DateTime?      @map("reviewed_at") @db.Timestamptz(6)
+  reviewedBy       String?        @map("reviewed_by") @db.Uuid
+  reviewOutcome    ReviewOutcome? @map("review_outcome")
+  reviewNote       String?        @map("review_note")
+
   patient  Patient   @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor   Doctor    @relation(fields: [doctorId], references: [id])
   otpToken OtpToken?
 
   @@index([doctorId, status])
   @@index([grantedAt]) // admin activity trends
+  @@index([kind, reviewedAt]) // admin emergency review queue
   @@map("access_sessions")
 }
 
 model OtpToken {
-  id        String   @id @default(uuid()) @db.Uuid
-  patientId String   @map("patient_id") @db.Uuid
-  doctorId  String   @map("doctor_id") @db.Uuid
-  sessionId String?  @unique @map("session_id") @db.Uuid
-  codeHash  String   @map("code_hash")
+  id        String       @id @default(uuid()) @db.Uuid
+  patientId String       @map("patient_id") @db.Uuid
+  doctorId  String       @map("doctor_id") @db.Uuid
+  sessionId String?      @unique @map("session_id") @db.Uuid
+  codeHash  String       @map("code_hash")
   reason    String?
-  attempts  Int      @default(0) @db.SmallInt
-  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
-  isUsed    Boolean  @default(false) @map("is_used")
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  /// v2: an emergency code goes to the patient's verified nominees instead.
+  sentTo    OtpRecipient @default(patient) @map("sent_to")
+  attempts  Int          @default(0) @db.SmallInt
+  expiresAt DateTime     @map("expires_at") @db.Timestamptz(6)
+  isUsed    Boolean      @default(false) @map("is_used")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   patient Patient        @relation(fields: [patientId], references: [id], onDelete: Cascade)
   doctor  Doctor         @relation(fields: [doctorId], references: [id])
@@ -352,6 +408,7 @@ enum NotificationType {
   consent_request
   access_granted
   new_record
+  emergency_access // v2: a doctor opened the records in an emergency
 }
 
 /// In-app notification for a patient (no SMS: SMS carries only one-time codes).

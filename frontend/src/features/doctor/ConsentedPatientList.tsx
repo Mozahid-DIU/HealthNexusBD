@@ -34,6 +34,13 @@ export function ConsentedPatientList({ patients }: { patients: ConsentedPatient[
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-bold text-ink">{p.fullName}</span>
                 <span className="block font-mono text-xs text-slate">{p.uhid}</span>
+                {p.accessKind && p.accessKind !== 'consent' && (
+                  <span className="mt-1 block">
+                    <Badge tone={p.accessKind === 'emergency' ? 'danger' : 'warning'}>
+                      {p.accessKind === 'emergency' ? t('doctor.emergency.badge') : t('doctor.emergency.badgeNominee')}
+                    </Badge>
+                  </span>
+                )}
               </span>
               <Badge tone={minutes <= 5 ? 'warning' : 'success'}>
                 <Clock aria-hidden className="h-3 w-3" />

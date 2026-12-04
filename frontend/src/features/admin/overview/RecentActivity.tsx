@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ChevronRight, Eye, FilePlus2, KeyRound, LogIn, ShieldCheck, ShieldX, type LucideIcon } from 'lucide-react'
+import { ChevronRight, Eye, FilePlus2, KeyRound, LogIn, ShieldCheck, ShieldX, Siren, type LucideIcon } from 'lucide-react'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { ErrorState, LoadingBlock } from '@/components/ui/Feedback'
 import { useLanguage } from '@/i18n/useLanguage'
@@ -21,6 +21,7 @@ const ICONS: Record<AuditRow['action'], { icon: LucideIcon; tint: string }> = {
   grant: { icon: KeyRound, tint: 'bg-emerald-50 text-emerald-600' },
   revoke: { icon: ShieldX, tint: 'bg-amber-50 text-amber-700' },
   login: { icon: LogIn, tint: 'bg-slate-100 text-slate-600' },
+  emergency: { icon: Siren, tint: 'bg-red-50 text-red-600' },
 }
 
 /** The latest audit entries as a readable feed; the full log is one click away. */

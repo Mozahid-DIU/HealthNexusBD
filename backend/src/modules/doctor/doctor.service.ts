@@ -24,8 +24,12 @@ export async function getActiveDoctor(userId: string) {
   return doctor
 }
 
-/** Gate any patient-data access on a live consent session. */
-export async function assertConsent(doctorId: string, patientId: string) {
+/**
+ * Gate any patient-data access on a live access session. Writing (a visit, a
+ * prescription, an AI summary) needs consent from the patient or their nominee:
+ * break-glass emergency access is read-only.
+ */
+export async function assertConsent(doctorId: string, patientId: string, mode: 'read' | 'write' = 'read') {
   const session = await getActiveAccessSession(doctorId, patientId)
   if (!session) {
     throw AppError.forbidden(
@@ -33,7 +37,19 @@ export async function assertConsent(doctorId: string, patientId: string) {
       'CONSENT_REQUIRED',
     )
   }
-  return session
+  if (mode === 'read' || session.kind !== 'emergency') return session
+
+  // A consent session may run alongside an emergency one: writing needs that one.
+  const writable = await prisma.accessSession.findFirst({
+    where: { doctorId, patientId, status: 'active', expiresAt: { gt: new Date() }, kind: { in: ['consent', 'nominee'] } },
+  })
+  if (!writable) {
+    throw AppError.forbidden(
+      "Emergency access is read-only. Ask for the patient's consent to record a visit or prescribe.",
+      'EMERGENCY_READ_ONLY',
+    )
+  }
+  return writable
 }
 
 /** Show only the last 3 digits of a phone number for identification. */
@@ -65,8 +81,12 @@ export async function searchPatient(userId: string, query: SearchQuery, ip?: str
     fullName: patient.fullName,
     gender: patient.gender,
     phone: maskPhone(patient.user.phone),
-    hasActiveConsent: Boolean(session),
+    // Read-only emergency access is not consent: the doctor may still ask for it.
+    hasActiveConsent: Boolean(session) && session?.kind !== 'emergency',
     consentExpiresAt: session?.expiresAt ?? null,
+    accessKind: session?.kind ?? null,
+    // For the emergency choice: can the code go to a nominee, or only break-glass?
+    hasNominee: (await prisma.nominee.count({ where: { patientId: patient.id, verifiedAt: { not: null } } })) > 0,
   }
 }
 
@@ -83,7 +103,7 @@ export async function listMyPatients(userId: string) {
     orderBy: { grantedAt: 'desc' },
   })
 
-  return sessions.map((s) => ({ ...s.patient, consentExpiresAt: s.expiresAt }))
+  return sessions.map((s) => ({ ...s.patient, consentExpiresAt: s.expiresAt, accessKind: s.kind }))
 }
 
 // ---------------------------------------------------------------- patient clinical profile
@@ -120,6 +140,7 @@ export async function getPatientProfile(userId: string, patientId: string, ip?: 
     allergies: asStringArray(patient.allergies),
     chronicDiseases: asStringArray(patient.chronicDiseases),
     consentExpiresAt: session.expiresAt,
+    accessKind: session.kind,
   }
 }
 
@@ -187,7 +208,7 @@ export async function createRecord(userId: string, input: CreateRecordInput, ip?
 
   const patient = await prisma.patient.findUnique({ where: { id: input.patientId } })
   if (!patient) throw AppError.notFound('Patient not found')
-  await assertConsent(doctor.id, patient.id)
+  await assertConsent(doctor.id, patient.id, 'write')
 
   const record = await prisma.medicalRecord.create({
     data: {
@@ -236,7 +257,7 @@ export async function addPrescription(
   if (record.doctorId !== doctor.id) {
     throw AppError.forbidden('You can only add a prescription to a record you created')
   }
-  await assertConsent(doctor.id, record.patientId)
+  await assertConsent(doctor.id, record.patientId, 'write')
 
   const prescription = await prisma.prescription.create({
     data: {
@@ -274,7 +295,7 @@ export async function addAiSummary(userId: string, recordId: string, ip?: string
   if (record.doctorId !== doctor.id) {
     throw AppError.forbidden('You can only summarise a record you created')
   }
-  await assertConsent(doctor.id, record.patientId)
+  await assertConsent(doctor.id, record.patientId, 'write')
 
   // Build a DE-IDENTIFIED context — only clinical fields, never name/UHID/NID/phone.
   const medications = record.prescriptions.flatMap((p) =>

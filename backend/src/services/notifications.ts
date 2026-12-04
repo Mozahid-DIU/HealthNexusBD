@@ -7,7 +7,9 @@ import { logger } from '../utils/logger.ts'
  * reports, follow-up reminders, and doctor activity (an access request, access
  * granted, a new visit).
  *
- * In-app only: SMS carries nothing but one-time codes (consent and password reset).
+ * In-app only. SMS carries one-time codes, and (v2) the emergency-access notices sent
+ * from modules/consent/emergency.service.ts, because a patient must hear about those
+ * even if they never open the app.
  * Delivery is best-effort and never fails the action that triggered it.
  *
  * Privacy: a notification names who did what, never clinical notes or codes.
@@ -102,6 +104,28 @@ export async function notifyNewRecord(input: {
     title: 'New visit recorded',
     body: `${input.doctorName} recorded a new visit: ${input.diagnosis}.`,
     params: { doctorName: input.doctorName, diagnosis: input.diagnosis, recordId: input.recordId },
+  })
+}
+
+/**
+ * Emergency access (v2): a doctor asked the patient's nominees for a code, or opened the
+ * record with break-glass. The reason is shown: the patient has the right to know why.
+ */
+export async function notifyEmergencyAccess(input: {
+  patientId: string
+  doctorName: string
+  reason: string
+  kind: 'nominee_request' | 'break_glass'
+}): Promise<void> {
+  const breakGlass = input.kind === 'break_glass'
+  await notifySafely({
+    patientId: input.patientId,
+    type: 'emergency_access',
+    title: breakGlass ? 'Emergency access to your records' : 'Emergency code sent to your nominees',
+    body: breakGlass
+      ? `${input.doctorName} opened your records in an emergency (read-only, 30 minutes). Reason: ${input.reason}`
+      : `${input.doctorName} asked your nominees for a code to see your records in an emergency. Reason: ${input.reason}`,
+    params: { doctorName: input.doctorName, reason: input.reason, kind: input.kind },
   })
 }
 

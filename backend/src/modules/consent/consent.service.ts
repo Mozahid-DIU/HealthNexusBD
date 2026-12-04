@@ -5,6 +5,7 @@ import { generateOtpCode, hashOtp, verifyOtp } from '../../utils/otp.ts'
 import { sendOtpSms, SmsError } from '../../services/sms.ts'
 import { isDemoNumber } from '../../config/demoNumbers.ts'
 import { notifyAccessGranted, notifyAccessRequested } from '../../services/notifications.ts'
+import { tellPatientOfNomineeAccess } from './emergency.service.ts'
 import { writeAudit } from '../../utils/audit.ts'
 import type { RequestAccessInput, VerifyOtpInput } from './consent.schema.ts'
 
@@ -65,13 +66,15 @@ export async function requestAccess(
   })
   if (!patient) throw AppError.notFound('No patient found with this UHID')
 
-  // Already have live access? No need for a new code.
+  // Already have live access? No need for a new code. Read-only emergency access does
+  // not count: asking for consent is exactly how the doctor gets to write.
   const existing = await prisma.accessSession.findFirst({
     where: {
       doctorId: doctor.id,
       patientId: patient.id,
       status: 'active',
       expiresAt: { gt: new Date() },
+      kind: { not: 'emergency' },
     },
   })
   if (existing) throw AppError.conflict('You already have active access to this patient')
@@ -182,6 +185,9 @@ export async function verifyAccess(
     throw AppError.badRequest(`Invalid code. ${remaining} attempt(s) remaining.`)
   }
 
+  // A code the patient's nominee passed on (emergency) opens a "nominee" session.
+  const viaNominee = token.sentTo === 'nominee'
+
   // Success: consume the token and open a time-boxed session, atomically.
   const session = await prisma.$transaction(async (tx) => {
     const created = await tx.accessSession.create({
@@ -190,6 +196,8 @@ export async function verifyAccess(
         doctorId: doctor.id,
         status: 'active',
         expiresAt: minutesFromNow(env.SESSION_TTL_MINUTES),
+        kind: viaNominee ? 'nominee' : 'consent',
+        reason: viaNominee ? token.reason : null,
       },
     })
     // A code opens one session, even if two requests use it at the same moment.
@@ -198,10 +206,17 @@ export async function verifyAccess(
       data: { isUsed: true, sessionId: created.id },
     })
     if (used.count === 0) throw AppError.badRequest('This code has already been used or the request was cancelled')
+    // Consent replaces any read-only emergency access this doctor had to the patient.
+    await tx.accessSession.updateMany({
+      where: { doctorId: doctor.id, patientId: token.patientId, kind: 'emergency', status: 'active' },
+      data: { status: 'expired' },
+    })
     return created
   })
 
   await notifyAccessGranted({ patientId: token.patientId, doctorName: doctor.fullName, expiresAt: session.expiresAt })
+  // The patient did not give this code: they hear about it by SMS too.
+  if (viaNominee) await tellPatientOfNomineeAccess(token.patientId, doctor.fullName, token.reason)
 
   await writeAudit({
     actorUserId: userId,
@@ -216,6 +231,7 @@ export async function verifyAccess(
     patient: { uhid: token.patient.uhid, fullName: token.patient.fullName },
     grantedAt: session.grantedAt,
     expiresAt: session.expiresAt,
+    kind: session.kind,
   }
 }
 
@@ -236,6 +252,7 @@ export async function listDoctorSessions(userId: string) {
     patient: s.patient,
     grantedAt: s.grantedAt,
     expiresAt: s.expiresAt,
+    kind: s.kind,
   }))
 }
 
@@ -266,6 +283,7 @@ export async function listPatientActivity(userId: string) {
       requestId: p.id,
       doctor: p.doctor,
       reason: p.reason,
+      sentTo: p.sentTo,
       requestedAt: p.createdAt,
       expiresAt: p.expiresAt,
     })),
@@ -274,6 +292,8 @@ export async function listPatientActivity(userId: string) {
       doctor: s.doctor,
       grantedAt: s.grantedAt,
       expiresAt: s.expiresAt,
+      kind: s.kind,
+      reason: s.reason,
     })),
   }
 }
@@ -330,5 +350,7 @@ export async function getActiveAccessSession(doctorId: string, patientId: string
   await expireStaleSessions()
   return prisma.accessSession.findFirst({
     where: { doctorId, patientId, status: 'active', expiresAt: { gt: new Date() } },
+    // consent, then nominee, then emergency (enum order): a writable session wins.
+    orderBy: [{ kind: 'asc' }, { grantedAt: 'desc' }],
   })
 }

@@ -136,6 +136,7 @@ function backend(over: Record<string, Parameters<typeof mockApi>[0][string]> = {
     'GET /patient/lab-reports/lr1/file': { blob: '%PDF-1.4 test' },
     'GET /patient/audit': { body: envelope(AUDIT, META(2)) },
     'GET /patient/profile': { body: envelope(PROFILE) },
+    'GET /patient/nominees': { body: envelope([]) },
     'POST /consent/requests/req1/deny': { body: envelope({ requestId: 'req1', status: 'denied' }) },
     'POST /consent/sessions/s1/revoke': { body: envelope({ sessionId: 's1', status: 'revoked' }) },
     'POST /patient/notifications/read-all': { body: envelope({ updated: 1 }) },
@@ -575,5 +576,140 @@ describe('phone confirmation banner (accounts made before v2)', () => {
 
     expect(await screen.findByText('BD-2026-01240')).toBeInTheDocument()
     expect(screen.queryByText('Confirm your phone number')).not.toBeInTheDocument()
+  })
+})
+
+describe('emergency nominees (profile)', () => {
+  const PENDING_NOMINEE = { id: 'nm1', name: 'Salma Ahmed', relation: 'Wife', phone: '01799000001', verifiedAt: null, createdAt: '2026-12-05T00:00:00Z' }
+
+  it('adds a nominee, confirms them with the code sent to their phone, and removes them', async () => {
+    let list: Array<typeof PENDING_NOMINEE | (Omit<typeof PENDING_NOMINEE, 'verifiedAt'> & { verifiedAt: string })> = []
+    const { calls } = backend({
+      'GET /patient/nominees': () => ({ body: envelope(list) }),
+      'POST /patient/nominees': () => {
+        list = [PENDING_NOMINEE]
+        return { status: 201, body: envelope({ nominee: PENDING_NOMINEE, expiresInMinutes: 5, devOtp: '135790' }) }
+      },
+      'POST /patient/nominees/nm1/verify': () => {
+        list = [{ ...PENDING_NOMINEE, verifiedAt: '2026-12-05T00:01:00Z' }]
+        return { body: envelope(list[0]) }
+      },
+      'DELETE /patient/nominees/nm1': () => {
+        list = []
+        return { body: envelope({ id: 'nm1', removed: true }) }
+      },
+    })
+    renderRoutes(routes, '/patient/profile')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a nominee' }))
+    await userEvent.type(screen.getByLabelText('Name'), 'Salma Ahmed')
+    await userEvent.type(screen.getByLabelText('Relation'), 'Wife')
+    await userEvent.type(screen.getByLabelText('Mobile number'), '01799000001')
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+
+    expect(calls.find((c) => c.method === 'POST' && c.path === '/patient/nominees')!.body).toEqual({
+      name: 'Salma Ahmed',
+      relation: 'Wife',
+      phone: '01799000001',
+    })
+    expect(await screen.findByText('Waiting for code')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Use code' }))
+
+    expect(await screen.findByText('Salma Ahmed is now your emergency nominee')).toBeInTheDocument()
+    expect(await screen.findByText('Confirmed')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/patient/nominees/nm1/verify')!.body).toEqual({ code: '135790' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Salma Ahmed' }))
+    expect(await screen.findByText('Nominee removed')).toBeInTheDocument()
+  })
+
+  it('checks the nominee form before sending anything', async () => {
+    const { calls } = backend()
+    renderRoutes(routes, '/patient/profile')
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a nominee' }))
+    await userEvent.type(screen.getByLabelText('Mobile number'), '12345')
+    await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
+    expect(await screen.findByText('Enter a valid BD number (e.g. 017XXXXXXXX)')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.path === '/patient/nominees')).toBe(false)
+  })
+
+  it('says when two nominees is the most allowed', async () => {
+    const two = [
+      { ...PENDING_NOMINEE, verifiedAt: '2026-12-05T00:00:00Z' },
+      { ...PENDING_NOMINEE, id: 'nm2', name: 'Rafiq', phone: '01799000002', verifiedAt: '2026-12-05T00:00:00Z' },
+    ]
+    backend({ 'GET /patient/nominees': { body: envelope(two) } })
+    renderRoutes(routes, '/patient/profile')
+
+    expect(await screen.findByText('You have 2 nominees, the most allowed.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a nominee' })).not.toBeInTheDocument()
+  })
+})
+
+describe('emergency access, as the patient sees it', () => {
+  const EMERGENCY_ENTRY: AuditEntry = {
+    id: 'a9',
+    action: 'emergency',
+    by: 'Dr. Imran Kabir',
+    role: 'doctor',
+    resource: 'break_glass:s9',
+    at: '2026-12-05T02:00:00Z',
+    emergency: { sessionId: 's9', kind: 'emergency', reason: 'Unconscious after a road accident', flaggedAt: null },
+  }
+
+  it('marks the break-glass entry in red with its reason, and reports it once', async () => {
+    let flagged: string | null = null
+    const { calls } = backend({
+      'GET /patient/audit': () => ({
+        body: envelope([{ ...EMERGENCY_ENTRY, emergency: { ...EMERGENCY_ENTRY.emergency!, flaggedAt: flagged } }, ...AUDIT], META(3)),
+      }),
+      'POST /patient/emergency/s9/flag': () => {
+        flagged = '2026-12-05T03:00:00Z'
+        return { body: envelope({ sessionId: 's9', flagged: true }) }
+      },
+    })
+    renderRoutes(routes, '/patient/audit')
+
+    expect(await screen.findByText('Opened your records in an emergency (break-glass)')).toBeInTheDocument()
+    expect(screen.getByText('Reason: Unconscious after a road accident')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'This was not right' }))
+
+    expect(await screen.findByText('Thank you. An admin will look into it.')).toBeInTheDocument()
+    expect(await screen.findByText('Reported to the admin')).toBeInTheDocument()
+    expect(calls.filter((c) => c.path === '/patient/emergency/s9/flag')).toHaveLength(1)
+  })
+
+  it('shows an emergency session and its reason in the consent centre', async () => {
+    backend({
+      'GET /consent/requests': {
+        body: envelope({
+          pendingRequests: [],
+          activeSessions: [{ ...CONSENT.activeSessions[0], kind: 'emergency', reason: 'Unconscious after a road accident' }],
+        }),
+      },
+    })
+    renderRoutes(routes, '/patient/consent')
+
+    expect(await screen.findByText('Emergency, read-only')).toBeInTheDocument()
+    expect(screen.getByText(/Unconscious after a road accident/)).toBeInTheDocument()
+  })
+
+  it('tells the patient in the inbox, in their language', async () => {
+    const notice: PatientNotification = {
+      id: 'n9',
+      type: 'emergency_access',
+      title: 'stored',
+      body: 'stored',
+      params: { doctorName: 'Dr. Imran Kabir', reason: 'Unconscious after a road accident', kind: 'break_glass' },
+      readAt: null,
+      createdAt: '2026-12-05T02:00:00Z',
+    }
+    backend({ 'GET /patient/notifications': { body: envelope({ notifications: [notice], unreadCount: 1 }, META(1)) } })
+    renderRoutes(routes, '/patient/notifications')
+
+    expect(await screen.findByText('Emergency access to your records')).toBeInTheDocument()
+    expect(
+      screen.getByText('Dr. Imran Kabir opened your records in an emergency (read-only, 30 minutes). Reason: Unconscious after a road accident'),
+    ).toBeInTheDocument()
   })
 })

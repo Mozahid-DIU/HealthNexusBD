@@ -29,6 +29,14 @@ const EVENTS: Record<string, EventKey> = {
   'update:user_reactivated': 'userReactivated',
   'update:phone_verified': 'phoneVerified',
   'update:nid_added': 'nidAdded',
+  'emergency:break_glass': 'brokeGlass',
+  'emergency:nominee_request': 'askedNominees',
+  'update:emergency_reviewed': 'emergencyReviewed',
+  'update:doctor_emergency_dept': 'emergencyDept',
+  'update:emergency_flagged': 'emergencyFlagged',
+  'update:nominee_added': 'nomineeAdded',
+  'update:nominee_verified': 'nomineeVerified',
+  'update:nominee_removed': 'nomineeRemoved',
 }
 
 /** How the admin recognises who acted: the email, or the phone for a phone-only patient. */

@@ -17,6 +17,9 @@ export type ErrorCode =
   | 'SMS_UNAVAILABLE' // the SMS gateway refused or could not be reached — try again later
   | 'PHONE_NOT_VERIFIED' // registration without a valid phone-verification token — verify the number again
   | 'OTP_LOCKED' // too many wrong guesses: this code is spent, only a new one helps
+  | 'NO_NOMINEE' // emergency code requested for a patient with no confirmed nominee — use break-glass
+  | 'DETAILED_REASON_REQUIRED' // break-glass beyond the daily allowance needs a longer reason
+  | 'EMERGENCY_READ_ONLY' // break-glass access can read the record but not write to it
 
 /**
  * Operational error with an HTTP status code (and optionally a stable `code`). Throw
