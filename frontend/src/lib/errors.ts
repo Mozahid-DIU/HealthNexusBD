@@ -16,6 +16,8 @@ const BY_CODE: Partial<Record<NonNullable<ApiError['code']>, TranslationKey>> = 
   NEEDS_VERIFICATION: 'errors.needsVerification',
   AI_UNAVAILABLE: 'errors.aiUnavailable',
   SMS_UNAVAILABLE: 'errors.smsUnavailable',
+  PHONE_NOT_VERIFIED: 'errors.phoneNotVerified',
+  OTP_LOCKED: 'errors.otpLocked',
 }
 
 /** Known backend messages → translated text. Anything unmatched is shown as sent. */
@@ -28,6 +30,7 @@ const BY_MESSAGE: Array<[RegExp, TranslationKey]> = [
   [/^Invalid or expired code/i, 'errors.invalidOrExpiredCode'],
   [/code has expired/i, 'errors.codeExpired'],
   [/No active reset request/i, 'errors.noResetRequest'],
+  [/NID is already saved/i, 'errors.nidAlreadySaved'],
   [/^Invalid (email or )?code\.?$/i, 'errors.invalidCode'],
 ]
 

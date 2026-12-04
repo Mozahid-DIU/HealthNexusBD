@@ -47,7 +47,8 @@ export const envSchema = z.object({
   SMS_SENDER_ID: z.string().optional().default(''),
   SMS_API_URL: z.string().optional().default('https://bulksmsbd.net/api/smsapi'),
   // Most real SMS sent per Dhaka day (each costs money).
-  SMS_DAILY_LIMIT: z.coerce.number().int().positive().default(50),
+  // v2: registration and phone confirmation also send codes, so the default is higher.
+  SMS_DAILY_LIMIT: z.coerce.number().int().positive().default(200),
   EMAIL_USER: z.string().optional().default(''),
   EMAIL_APP_PASSWORD: z.string().optional().default(''),
   EMAIL_FROM: z.string().optional().default('HealthNexus BD <no-reply@healthnexus.bd>'),

@@ -43,6 +43,7 @@
 ## 5. Encryption
 
 - **At rest:** medical record content (`content_encrypted`) and lab file references (`file_ref_encrypted`) encrypted with **AES-256-GCM**.
+  - The patient's **NID** (optional since v2) is AES-256-GCM encrypted too. Duplicates are found through `nid_hash`, an HMAC-SHA256 with a key derived from `AES_SECRET_KEY`, so the small space of NIDs cannot be brute-forced from a database dump. NIDs stored in plain text by v1 are encrypted at API startup (`encryptLegacyNids`). Rotating `AES_SECRET_KEY` therefore needs a re-encryption job that also recomputes every `nid_hash`, or duplicate checks stop matching.
   - Lab report **PDF bytes** are also AES-256-GCM encrypted *before* upload, so Cloudinary only ever holds ciphertext. A leaked storage URL is useless on its own.
   - Files are never handed out as links: the backend decrypts and streams them through authenticated endpoints (`/patient/lab-reports/:id/file`, `/lab/reports/:id/file`) with `Cache-Control: no-store`.
   - Random 12-byte **IV per record**; GCM **auth tag** stored to detect tampering.

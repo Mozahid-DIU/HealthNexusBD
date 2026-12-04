@@ -10,6 +10,7 @@
 import { PrismaClient } from '@prisma/client'
 import type { UserStatus } from '@prisma/client'
 import { hashPassword } from '../src/utils/password.ts'
+import { protectNid } from '../src/utils/nid.ts'
 import { seedClinical } from './seed-clinical.ts'
 import type { SeededDoctor, SeededPatient } from './seed-clinical.ts'
 import { DOCTOR_REGISTRY, LAB_REGISTRY, OPEN_DOCTOR_NUMBERS, OPEN_LAB_NUMBERS, seedRegistries } from './registry.ts'
@@ -150,10 +151,11 @@ async function seedPatient(p: PatientSeed): Promise<SeededPatient> {
     where: { email: p.email },
     update: {},
     create: {
-      email: p.email, phone: p.phone, passwordHash, role: 'patient', status: 'active',
+      // Demo numbers are never texted, so they count as verified: no banner asks for a code.
+      email: p.email, phone: p.phone, phoneVerifiedAt: new Date(), passwordHash, role: 'patient', status: 'active',
       patient: {
         create: {
-          uhid: p.uhid, nid: p.nid, fullName: p.name, bloodGroup: p.blood,
+          uhid: p.uhid, ...protectNid(p.nid), fullName: p.name, bloodGroup: p.blood,
           dateOfBirth: new Date(p.dob), gender: p.gender,
           allergies: p.allergies, chronicDiseases: p.chronic,
         },

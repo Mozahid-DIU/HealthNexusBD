@@ -2,6 +2,7 @@ import crypto from 'node:crypto'
 import { prisma } from '../../src/config/prisma.ts'
 import { hashPassword } from '../../src/utils/password.ts'
 import { signAccessToken } from '../../src/utils/jwt.ts'
+import { protectNid } from '../../src/utils/nid.ts'
 
 export const TEST_PASSWORD = 'Test@1234'
 
@@ -18,30 +19,37 @@ const phone = (n: string) => `017${n.padStart(8, '0').slice(-8)}`
 
 type Status = 'active' | 'pending' | 'suspended'
 
+/** Factory accounts always have an email (only self-registered patients may not). */
+function withEmail<T extends { email: string | null }>(user: T): T & { email: string } {
+  if (user.email === null) throw new Error('factory user without email')
+  return user as T & { email: string }
+}
+
 function bearer(user: { id: string; role: 'patient' | 'doctor' | 'lab' | 'admin'; tokenVersion: number }) {
   return `Bearer ${signAccessToken({ sub: user.id, role: user.role, ver: user.tokenVersion })}`
 }
 
-export async function createPatient(opts: { status?: Status } = {}) {
+export async function createPatient(opts: { status?: Status; phoneVerified?: boolean } = {}) {
   const n = next()
   const user = await prisma.user.create({
     data: {
       email: `patient${n}@test.bd`,
       phone: phone(n),
+      phoneVerifiedAt: opts.phoneVerified === false ? null : new Date(),
       passwordHash: await getHash(),
       role: 'patient',
       status: opts.status ?? 'active',
       patient: {
         create: {
           uhid: `BD-2026-${crypto.randomInt(0, 100000).toString().padStart(5, '0')}`,
-          nid: `1990${n}`.padEnd(13, '0'),
+          ...protectNid(`1990${n}`.padEnd(13, '0')),
           fullName: `Test Patient ${n}`,
         },
       },
     },
     include: { patient: true },
   })
-  return { user, patient: user.patient!, auth: bearer(user) }
+  return { user: withEmail(user), patient: user.patient!, auth: bearer(user) }
 }
 
 export async function createDoctor(opts: { status?: Status } = {}) {
@@ -59,7 +67,7 @@ export async function createDoctor(opts: { status?: Status } = {}) {
     },
     include: { doctor: true },
   })
-  return { user, doctor: user.doctor!, auth: bearer(user) }
+  return { user: withEmail(user), doctor: user.doctor!, auth: bearer(user) }
 }
 
 export async function createLab(opts: { status?: Status } = {}) {
@@ -78,7 +86,7 @@ export async function createLab(opts: { status?: Status } = {}) {
     },
     include: { lab: true },
   })
-  return { user, lab: user.lab!, auth: bearer(user) }
+  return { user: withEmail(user), lab: user.lab!, auth: bearer(user) }
 }
 
 export async function createAdmin() {
@@ -94,7 +102,7 @@ export async function createAdmin() {
     },
     include: { admin: true },
   })
-  return { user, admin: user.admin!, auth: bearer(user) }
+  return { user: withEmail(user), admin: user.admin!, auth: bearer(user) }
 }
 
 /** An active consent session, as if the patient had shared a valid OTP. */

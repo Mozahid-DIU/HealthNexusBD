@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { nidField } from '../auth/auth.schema.ts'
 
 export const updateProfileSchema = z
   .object({
@@ -12,6 +13,8 @@ export const updateProfileSchema = z
   .refine((v) => Object.keys(v).length > 0, {
     message: 'Provide at least one field to update',
   })
+
+export const addNidSchema = z.object({ nid: nidField })
 
 export const listQuerySchema = z.object({
   page: z.coerce.number().int().positive().optional(),

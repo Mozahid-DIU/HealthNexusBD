@@ -1,4 +1,4 @@
-import type { User } from '@prisma/client'
+import { Prisma, type User } from '@prisma/client'
 import { prisma } from '../../config/prisma.ts'
 import { env } from '../../config/env.ts'
 import { hashPassword, verifyPassword } from '../../utils/password.ts'
@@ -11,6 +11,8 @@ import { isEmailConfigured, sendPasswordResetOtp } from '../../services/email.ts
 import { sendSms, smsIsSimulated } from '../../services/sms.ts'
 import { logger } from '../../utils/logger.ts'
 import { parseAccountIdentifier, type AccountLookup } from '../../utils/identifier.ts'
+import { protectNid } from '../../utils/nid.ts'
+import { consumeRegistrationToken } from './phoneVerification.ts'
 import type {
   LoginInput,
   RegisterInput,
@@ -52,91 +54,93 @@ function issueTokens(user: Pick<User, 'id' | 'role' | 'tokenVersion'>) {
 export async function getProfile(userId: string) {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: { patient: true, doctor: true, lab: true, admin: true },
+    // The NID columns hold ciphertext and a hash: never read them into a response.
+    include: { patient: { omit: { nidEncrypted: true, nidHash: true } }, doctor: true, lab: true, admin: true },
+    omit: { passwordHash: true },
   })
   if (!user) throw AppError.notFound('User not found')
-
-  const { passwordHash: _omit, ...safe } = user
-  return safe
+  return user
 }
 
 export async function register(input: RegisterInput) {
-  const { role, email, phone, password } = input
+  const { role, password } = input
   const passwordHash = await hashPassword(password)
   // Picked before the transaction: its lookups use their own connection, so running
   // them inside would only burn the transaction's time budget.
   const uhid = role === 'patient' ? await generateUhid() : null
 
-  const user = await prisma.$transaction(async (tx) => {
-    if (role === 'patient') {
-      if (!uhid) throw new Error('UHID was not generated')
-      return tx.user.create({
-        data: {
-          email,
-          phone,
-          passwordHash,
-          role: 'patient',
-          status: 'active', // patients are active immediately
-          patient: {
-            create: {
-              uhid,
-              nid: input.nid,
-              fullName: input.fullName,
-              dateOfBirth: input.dateOfBirth ?? null,
-              gender: input.gender ?? null,
-              bloodGroup: input.bloodGroup ?? null,
-            },
-          },
+  const user = await prisma
+    .$transaction(async (tx) =>
+      input.role === 'patient'
+        ? createPatient(tx, input, passwordHash, uhid)
+        : createProfessional(tx, input, passwordHash),
+    )
+    .catch((err: unknown) => {
+      // Name the field in words, not the database column ("nid_hash").
+      if (isUniqueViolation(err, 'nid_hash')) throw AppError.conflict('An account with this NID already exists')
+      throw err
+    })
+
+  const tokens = issueTokens(user)
+  const profile = await getProfile(user.id)
+  return { user: profile, ...tokens }
+}
+
+function isUniqueViolation(err: unknown, column: string): boolean {
+  if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') return false
+  const target = err.meta?.target
+  return Array.isArray(target) ? target.includes(column) : String(target ?? '').includes(column)
+}
+
+type PatientInput = Extract<RegisterInput, { role: 'patient' }>
+type ProfessionalInput = Exclude<RegisterInput, { role: 'patient' }>
+
+async function createPatient(
+  tx: Prisma.TransactionClient,
+  input: PatientInput,
+  passwordHash: string,
+  uhid: string | null,
+) {
+  if (!uhid) throw new Error('UHID was not generated')
+  // The number was proved by SMS (/auth/register/phone). Used up only if the account
+  // is created: a failure below rolls this back too.
+  await consumeRegistrationToken(tx, input.phone, input.phoneToken)
+  return tx.user.create({
+    data: {
+      email: input.email ?? null,
+      phone: input.phone,
+      phoneVerifiedAt: new Date(),
+      passwordHash,
+      role: 'patient',
+      status: 'active', // patients are active immediately
+      patient: {
+        create: {
+          uhid,
+          ...(input.nid ? protectNid(input.nid) : {}),
+          fullName: input.fullName,
+          dateOfBirth: input.dateOfBirth ?? null,
+          gender: input.gender ?? null,
+          bloodGroup: input.bloodGroup ?? null,
         },
-      })
-    }
+      },
+    },
+  })
+}
 
-    if (role === 'doctor') {
-      // Verify the BMDC number against the mock council registry.
-      const entry = await tx.doctorRegistry.findUnique({
-        where: { bmdcNumber: input.bmdcNumber },
-      })
-      if (!entry) {
-        throw AppError.badRequest('This BMDC number is not in the medical council registry')
-      }
-      if (entry.isClaimed) {
-        throw AppError.conflict('This BMDC number is already registered')
-      }
+/** Doctors and labs: the licence number must be in the (mock) official registry and unclaimed. */
+async function createProfessional(tx: Prisma.TransactionClient, input: ProfessionalInput, passwordHash: string) {
+  const { email, phone } = input
 
-      const created = await tx.user.create({
-        data: {
-          email,
-          phone,
-          passwordHash,
-          role: 'doctor',
-          status: 'pending', // awaits admin/BMDC verification
-          doctor: {
-            create: {
-              bmdcNumber: entry.bmdcNumber,
-              fullName: entry.fullName, // trusted from the BMDC registry, not user input
-              specialization: entry.specialization ?? input.specialization ?? null,
-            },
-          },
-        },
-      })
-
-      // Lock the registry entry so the same number can't be claimed twice.
-      await tx.doctorRegistry.update({
-        where: { id: entry.id },
-        data: { isClaimed: true, claimedByUserId: created.id },
-      })
-      return created
-    }
-
-    // lab — verify the licence number against the mock DGHS registry.
-    const entry = await tx.labRegistry.findUnique({
-      where: { licenseNumber: input.licenseNumber },
+  if (input.role === 'doctor') {
+    // Verify the BMDC number against the mock council registry.
+    const entry = await tx.doctorRegistry.findUnique({
+      where: { bmdcNumber: input.bmdcNumber },
     })
     if (!entry) {
-      throw AppError.badRequest('This licence number is not in the DGHS registry')
+      throw AppError.badRequest('This BMDC number is not in the medical council registry')
     }
     if (entry.isClaimed) {
-      throw AppError.conflict('This licence number is already registered')
+      throw AppError.conflict('This BMDC number is already registered')
     }
 
     const created = await tx.user.create({
@@ -144,28 +148,59 @@ export async function register(input: RegisterInput) {
         email,
         phone,
         passwordHash,
-        role: 'lab',
-        status: 'pending', // awaits admin approval
-        lab: {
+        role: 'doctor',
+        status: 'pending', // awaits admin/BMDC verification
+        doctor: {
           create: {
-            licenseNumber: entry.licenseNumber,
-            centerName: entry.centerName, // trusted from the DGHS registry
-            address: entry.address ?? input.address ?? null,
+            bmdcNumber: entry.bmdcNumber,
+            fullName: entry.fullName, // trusted from the BMDC registry, not user input
+            specialization: entry.specialization ?? input.specialization ?? null,
           },
         },
       },
     })
 
-    await tx.labRegistry.update({
+    // Lock the registry entry so the same number can't be claimed twice.
+    await tx.doctorRegistry.update({
       where: { id: entry.id },
       data: { isClaimed: true, claimedByUserId: created.id },
     })
     return created
+  }
+
+  // lab — verify the licence number against the mock DGHS registry.
+  const entry = await tx.labRegistry.findUnique({
+    where: { licenseNumber: input.licenseNumber },
+  })
+  if (!entry) {
+    throw AppError.badRequest('This licence number is not in the DGHS registry')
+  }
+  if (entry.isClaimed) {
+    throw AppError.conflict('This licence number is already registered')
+  }
+
+  const created = await tx.user.create({
+    data: {
+      email,
+      phone,
+      passwordHash,
+      role: 'lab',
+      status: 'pending', // awaits admin approval
+      lab: {
+        create: {
+          licenseNumber: entry.licenseNumber,
+          centerName: entry.centerName, // trusted from the DGHS registry
+          address: entry.address ?? input.address ?? null,
+        },
+      },
+    },
   })
 
-  const tokens = issueTokens(user)
-  const profile = await getProfile(user.id)
-  return { user: profile, ...tokens }
+  await tx.labRegistry.update({
+    where: { id: entry.id },
+    data: { isClaimed: true, claimedByUserId: created.id },
+  })
+  return created
 }
 
 export async function login(input: LoginInput, ipAddress?: string) {
@@ -233,12 +268,13 @@ export async function forgotPassword(identifier: string) {
 
   let devOtp: string | undefined
   if (lookup && user && (await issueResetCode(user.id, codeHash))) {
-    const byPhone = 'phone' in lookup
-    const simulated = byPhone ? smsIsSimulated(user.phone) : !isEmailConfigured()
+    // The account was found by what was typed, so an email lookup means it has that email.
+    const email = 'email' in lookup ? lookup.email : null
+    const simulated = email ? !isEmailConfigured() : smsIsSimulated(user.phone)
     // Sent after answering: a slow gateway must not reveal that the account exists.
-    const delivery = byPhone
-      ? sendSms(user.phone, resetSmsText(code), 'password reset')
-      : sendPasswordResetOtp(user.email, code)
+    const delivery = email
+      ? sendPasswordResetOtp(email, code)
+      : sendSms(user.phone, resetSmsText(code), 'password reset')
     delivery.catch((err: unknown) => logger.error({ err, userId: user.id }, 'Password reset code could not be delivered'))
     // Local testing only: show the code when nothing is really sent. Never in
     // production, where it would let anyone reset any account.

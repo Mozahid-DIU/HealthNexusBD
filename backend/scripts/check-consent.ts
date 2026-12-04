@@ -24,6 +24,7 @@ const PORT = 4100
 const BASE = `http://localhost:${PORT}/api`
 const uniq = Date.now().toString().slice(-6)
 const patientEmail = `check.pat.${uniq}@hn.bd`
+const patientPhone = `018${uniq}0011`.slice(0, 11)
 const doctorEmail = `check.doc.${uniq}@hn.bd`
 // Throwaway registry entry: every seeded BMDC number is already claimed by a seed doctor.
 const BMDC = `CHK-${uniq}`
@@ -82,6 +83,7 @@ async function cleanup() {
     })
   }
   await prisma.doctorRegistry.deleteMany({ where: { bmdcNumber: BMDC } })
+  await prisma.phoneVerification.deleteMany({ where: { phone: patientPhone } })
 }
 
 async function main() {
@@ -104,10 +106,14 @@ async function main() {
       data: { bmdcNumber: BMDC, fullName: DOCTOR_NAME, specialization: 'General Physician' },
     })
 
+    // v2: a patient proves the phone number first (the code is shown in demo mode).
+    const sent = await api('POST', '/auth/register/phone', { phone: patientPhone })
+    const proved = await api('POST', '/auth/register/phone/verify', { phone: patientPhone, code: sent.json?.data?.devOtp })
     const pReg = await api('POST', '/auth/register', {
       role: 'patient',
       email: patientEmail,
-      phone: `018${uniq}0011`.slice(0, 11),
+      phone: patientPhone,
+      phoneToken: proved.json?.data?.phoneToken,
       password: 'Test@1234',
       nid: `19900${uniq}789`,
       fullName: 'Demo Patient',

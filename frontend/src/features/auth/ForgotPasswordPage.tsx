@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -14,11 +14,9 @@ import { FormError } from '@/components/ui/FormError'
 import { parseAccount, type AccountTarget } from '@/lib/identifier'
 import { formatNumber } from '@/lib/format'
 import { useLanguage } from '@/i18n/useLanguage'
+import { RESEND_AFTER_SECONDS, useResendTimer } from './useResendTimer'
 
 type Step = 'request' | 'reset' | 'done'
-
-/** The server sends at most one code a minute per account; the button waits the same. */
-const RESEND_AFTER_SECONDS = 60
 
 export function ForgotPasswordPage() {
   const { t } = useTranslation()
@@ -102,17 +100,6 @@ function RequestForm({ defaultValue, onSent }: { defaultValue?: string; onSent: 
       </Button>
     </form>
   )
-}
-
-/** Seconds left before the code may be sent again; restart() begins a new wait. */
-function useResendTimer() {
-  const [left, setLeft] = useState(RESEND_AFTER_SECONDS)
-  useEffect(() => {
-    if (left <= 0) return
-    const timer = setTimeout(() => setLeft((s) => s - 1), 1000)
-    return () => clearTimeout(timer)
-  }, [left])
-  return { left, restart: () => setLeft(RESEND_AFTER_SECONDS) }
 }
 
 function ResetForm({

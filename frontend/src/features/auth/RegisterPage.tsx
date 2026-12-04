@@ -6,7 +6,8 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TranslationKey } from '@/i18n'
 import { AuthLayout } from './AuthLayout'
-import { patientSchema, doctorSchema, labSchema } from './schemas'
+import { doctorSchema, labSchema } from './schemas'
+import { PatientRegistration } from './PatientRegistration'
 import { authApi } from './api'
 import { routeForUser } from './redirect'
 import { useAuthStore } from '@/stores/auth'
@@ -17,6 +18,8 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 
 type RegRole = Exclude<Role, 'admin'>
+/** Doctors and labs use one form; patients have their own steps (PatientRegistration). */
+type FormRole = Exclude<RegRole, 'patient'>
 type Values = Record<string, string>
 
 interface FieldDef {
@@ -52,19 +55,7 @@ const PASSWORD: FieldDef = {
   type: 'password',
 }
 
-const FIELDS: Record<RegRole, FieldDef[]> = {
-  patient: [
-    {
-      name: 'fullName',
-      label: 'auth.register.fullName',
-      placeholder: 'auth.register.fullNamePatientPlaceholder',
-      autoComplete: 'name',
-    },
-    { name: 'nid', label: 'auth.register.nid', placeholder: 'auth.register.nidPlaceholder' },
-    EMAIL,
-    PHONE,
-    PASSWORD,
-  ],
+const FIELDS: Record<FormRole, FieldDef[]> = {
   doctor: [
     {
       name: 'fullName',
@@ -102,7 +93,7 @@ const FIELDS: Record<RegRole, FieldDef[]> = {
   ],
 }
 
-const SCHEMA = { patient: patientSchema, doctor: doctorSchema, lab: labSchema }
+const SCHEMA = { doctor: doctorSchema, lab: labSchema }
 
 function RoleTabs({ role, onChange }: { role: RegRole; onChange: (r: RegRole) => void }) {
   const { t } = useTranslation()
@@ -134,7 +125,7 @@ function RoleTabs({ role, onChange }: { role: RegRole; onChange: (r: RegRole) =>
 }
 
 /** Self-contained per-role form (remounts when the role changes to reset + swap schema). */
-function RegisterForm({ role }: { role: RegRole }) {
+function RegisterForm({ role }: { role: FormRole }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const setAuth = useAuthStore((s) => s.setAuth)
@@ -187,13 +178,9 @@ function RegisterForm({ role }: { role: RegRole }) {
         {mutation.isPending ? t('auth.register.submitting') : t('auth.register.submit')}
       </Button>
 
-      {role !== 'patient' && (
-        <p className="text-center text-xs text-slate">
-          {role === 'doctor'
-            ? t('auth.register.doctorVerificationNote')
-            : t('auth.register.labVerificationNote')}
-        </p>
-      )}
+      <p className="text-center text-xs text-slate">
+        {role === 'doctor' ? t('auth.register.doctorVerificationNote') : t('auth.register.labVerificationNote')}
+      </p>
     </form>
   )
 }
@@ -218,7 +205,7 @@ export function RegisterPage() {
     >
       <RoleTabs role={role} onChange={setRole} />
       {/* key remounts the form so fields + validation reset on role change */}
-      <RegisterForm key={role} role={role} />
+      {role === 'patient' ? <PatientRegistration key={role} /> : <RegisterForm key={role} role={role} />}
     </AuthLayout>
   )
 }

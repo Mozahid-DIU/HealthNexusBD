@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
-import { describeAudit } from '../auditText'
+import { actorContact, describeAudit } from '../auditText'
 import type { AuditRow } from '../types'
 
 const row = (action: AuditRow['action'], resource: string | null): AuditRow => ({
@@ -9,7 +9,7 @@ const row = (action: AuditRow['action'], resource: string | null): AuditRow => (
   resource,
   ipAddress: null,
   createdAt: '2026-11-12T10:00:00Z',
-  actor: { email: 'x@hn.bd', role: 'doctor' },
+  actor: { email: 'x@hn.bd', phone: '01710000001', role: 'doctor' },
   patient: null,
 })
 
@@ -23,6 +23,8 @@ describe('describeAudit', () => {
     ['grant', 'session:s1', 'Was granted access by the patient'],
     ['update', 'doctor_approved:d1', 'Approved a doctor'],
     ['update', 'user_suspended:u1', 'Suspended an account'],
+    ['update', 'phone_verified:u1', 'Confirmed their phone number'],
+    ['update', 'nid_added:p1', 'Added their NID to the profile'],
     ['login', null, 'Signed in'],
   ] as const)('%s %s → %s', (action, resource, text) => {
     expect(describeAudit(row(action, resource), t).text).toBe(text)
@@ -35,5 +37,12 @@ describe('describeAudit', () => {
 
   it('never shows a raw resource string for something unknown', () => {
     expect(describeAudit(row('update', 'something_new:42'), t)).toEqual({ text: 'Other activity', reason: null })
+  })
+})
+
+describe('actorContact', () => {
+  it('shows the email, or the phone for a patient who registered without one', () => {
+    expect(actorContact({ email: 'x@hn.bd', phone: '01710000001', role: 'doctor' })).toBe('x@hn.bd')
+    expect(actorContact({ email: null, phone: '01755555555', role: 'patient' })).toBe('01755555555')
   })
 })

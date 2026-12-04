@@ -27,6 +27,13 @@ const EVENTS: Record<string, EventKey> = {
   'update:lab_rejected': 'labRejected',
   'update:user_suspended': 'userSuspended',
   'update:user_reactivated': 'userReactivated',
+  'update:phone_verified': 'phoneVerified',
+  'update:nid_added': 'nidAdded',
+}
+
+/** How the admin recognises who acted: the email, or the phone for a phone-only patient. */
+export function actorContact(actor: AuditRow['actor']): string {
+  return actor.email ?? actor.phone
 }
 
 /**

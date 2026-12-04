@@ -118,8 +118,9 @@ function UserCard({ user }: { user: AuthUser }) {
           <p className="truncate text-sm font-bold text-ink" title={name}>
             {name}
           </p>
-          <p className="truncate text-xs text-slate" title={user.email}>
-            {user.email}
+          {/* Patients may have no email: their phone number identifies the account then. */}
+          <p className="truncate text-xs text-slate" title={user.email ?? user.phone}>
+            {user.email ?? user.phone}
           </p>
         </div>
       </div>

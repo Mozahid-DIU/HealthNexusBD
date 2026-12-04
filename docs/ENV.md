@@ -28,7 +28,7 @@
 | `EMAIL_FROM` | From name/address | `HealthNexus BD <no-reply@...>` |
 | `SESSION_TTL_MINUTES` | Consent session lifetime | `30` |
 | `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
-| `SMS_DAILY_LIMIT` | Most real SMS sent per Dhaka day (cost guard) | `50` |
+| `SMS_DAILY_LIMIT` | Most real SMS sent per Dhaka day (cost guard). Shared by consent, password reset, registration and phone confirmation codes. | `200` |
 | `SEED_OWNER_EMAIL` / `_PHONE` / `_NAME` | Seed only: make the first demo patient your own account (real SMS). Kept out of git | your details |
 | `TRUST_PROXY` | Proxies in front of the API, so rate limits see each visitor's IP | `0` locally, `1` on Render |
 | `UPLOAD_DIR` | Where lab PDFs are stored (dev) | `./uploads` |

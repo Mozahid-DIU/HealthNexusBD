@@ -12,6 +12,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDate, formatNumber } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { patientApi, patientKeys } from './api'
+import { PhoneVerifyBanner } from './PhoneVerifyBanner'
 
 interface StatProps {
   to: string
@@ -71,6 +72,8 @@ export function PatientHome() {
         title={t('dashboard.overview.welcome', { name: user ? displayName(user) : '' })}
         description={t('dashboard.overview.subtitle')}
       />
+
+      <PhoneVerifyBanner />
 
       {pending > 0 && (
         <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4">

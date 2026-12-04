@@ -12,7 +12,11 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 
 | Method | Path | Access | Purpose |
 |--------|------|--------|---------|
-| POST | `/register` | 🔓 | Register (role: patient/doctor/lab). Doctor/lab start `pending` until admin approval. Patient gets a UHID. |
+| POST | `/register/phone` | 🔓 | Patient sign-up step 1: `{ phone }` → a 6-digit code by SMS. 409 if an account already uses the number. At most 1 code a minute and 5 an hour per number. `devOtp` only when no real SMS is sent (demo mode). |
+| POST | `/register/phone/verify` | 🔓 | Step 2: `{ phone, code }` → `{ phoneToken, expiresInMinutes: 30 }`. 5 wrong guesses lock the code. |
+| POST | `/register` | 🔓 | Register (role: patient/doctor/lab). Doctor/lab start `pending` until admin approval. Patient gets a UHID; needs the `phoneToken` from step 2 (single use; 400 `PHONE_NOT_VERIFIED` otherwise). |
+| POST | `/phone/code` | 🔒 | An account made before phone verification asks for a code to its own number (409 if already verified). |
+| POST | `/phone/verify` | 🔒 | `{ code }` → marks the number verified (`phoneVerifiedAt`). Audited. |
 | POST | `/login` | 🔓 | Email/phone + password → access + refresh JWT. The admin console also sends `portal: "admin"`: a non-admin then gets the same 401 as a wrong password. |
 | POST | `/refresh` | 🔓 | Refresh token → new access token. |
 | POST | `/logout` | 🔒 | Invalidate refresh token. |
@@ -20,7 +24,7 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 | POST | `/forgot-password` | 🔓 | `{ identifier }`: an email (code by email) or a mobile number, any of `01…`, `+880…`, Bangla digits (code by SMS). Same answer whether or not the account exists. At most 1 code a minute and 5 an hour per account. |
 | POST | `/reset-password` | 🔓 | `{ identifier, code, newPassword }`: verify the code + set the new password (signs out every session). |
 
-**Register body (patient):** `{ fullName, email, phone, password, nid, dateOfBirth?, gender?, bloodGroup? }`
+**Register body (patient):** `{ fullName, phone, phoneToken, password, email?, nid?, dateOfBirth?, gender?, bloodGroup? }`. Email and NID are optional; the NID is stored encrypted.
 **Register body (doctor):** `{ fullName, email, phone, password, bmdcNumber, specialization }`
 **Register body (lab):** `{ centerName, email, phone, password, licenseNumber, address }`
 
@@ -50,6 +54,7 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 |--------|------|---------|
 | GET | `/profile` | Own profile (UHID, allergies, chronic diseases, blood group). |
 | PATCH | `/profile` | Update editable fields. |
+| POST | `/profile/nid` | `{ nid }` (10–17 digits): add an NID to an account made without one. Set once (409 if already saved, or used by another account). Stored encrypted; audited. |
 | GET | `/records` | Own medical records (paginated, decrypted). |
 | GET | `/records/:id` | One record + prescription + AI summary. |
 | GET | `/lab-reports` | Own lab reports. Each item has a `fileUrl` pointing to the endpoint below; no storage link is exposed. |
@@ -145,6 +150,6 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
   | `ACCOUNT_PENDING` | 403 | Doctor/lab not yet verified | Show the "pending verification" screen |
 
 - **Rate limits:**
-  - `/auth/login`, `/auth/register` and `/auth/forgot-password` share the strict auth limit (20 per 15 min per IP), as do the consent endpoints.
+  - `/auth/login`, `/auth/register` (with its phone steps), `/auth/phone/*`, `/auth/forgot-password` and `/patient/profile/nid` share the strict auth limit (20 per 15 min per IP), as do the consent endpoints.
   - `/auth/refresh` has its own limit (300 per 15 min per IP), so many users behind one clinic IP are never signed out together.
 - **Audit-written actions:** login, record view, record create, consent grant/revoke.

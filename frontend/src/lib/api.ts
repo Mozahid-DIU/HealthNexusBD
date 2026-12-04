@@ -20,6 +20,8 @@ export type ApiErrorCode =
   | 'NEEDS_VERIFICATION'
   | 'AI_UNAVAILABLE'
   | 'SMS_UNAVAILABLE'
+  | 'PHONE_NOT_VERIFIED'
+  | 'OTP_LOCKED'
   | 'NETWORK'
 
 /** Thrown on any failed request; carries the HTTP status (0 = no response) and code. */

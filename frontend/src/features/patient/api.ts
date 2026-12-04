@@ -37,6 +37,8 @@ const page = (p: number, limit = PAGE_SIZE) => `page=${p}&limit=${limit}`
 export const patientApi = {
   profile: () => api.get<PatientProfileDetail>('/patient/profile'),
   updateProfile: (body: ProfileUpdate) => api.patch<Partial<PatientProfileDetail>>('/patient/profile', body),
+  /** Set once for an account made without an NID; stored encrypted. */
+  addNid: (nid: string) => api.post<{ nid: string }>('/patient/profile/nid', { nid }),
 
   records: (p: number, limit = PAGE_SIZE) => api.get<MedicalRecordSummary[]>(`/patient/records?${page(p, limit)}`),
   record: (id: string) => api.get<MedicalRecordDetail>(`/patient/records/${encodeURIComponent(id)}`),

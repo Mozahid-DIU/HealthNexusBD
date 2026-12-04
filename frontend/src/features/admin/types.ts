@@ -54,7 +54,8 @@ export interface LabApplication {
 
 export interface AdminUser {
   id: string
-  email: string
+  /** Patients may register with a phone number only. */
+  email: string | null
   phone: string
   role: Role
   status: AccountStatus
@@ -73,6 +74,6 @@ export interface AuditRow {
   resource: string | null
   ipAddress: string | null
   createdAt: string
-  actor: { email: string; role: Role }
+  actor: { email: string | null; phone: string; role: Role }
   patient: { uhid: string; fullName: string } | null
 }

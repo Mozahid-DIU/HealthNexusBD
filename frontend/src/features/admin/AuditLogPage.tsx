@@ -12,7 +12,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDateTime, formatRelative } from '@/lib/format'
 import { useClampPage, usePageParam } from '@/lib/usePageParam'
 import { adminApi, adminKeys, type AuditFilters } from './api'
-import { describeAudit } from './auditText'
+import { actorContact, describeAudit } from './auditText'
 import { FilterSelect, SearchField } from './filters'
 import type { AuditAction, AuditRow } from './types'
 
@@ -127,7 +127,7 @@ export function AuditLogPage() {
                         <When at={row.createdAt} />
                       </td>
                       <td className="px-4 py-3">
-                        <p className="max-w-60 truncate text-body">{row.actor.email}</p>
+                        <p className="max-w-60 truncate text-body">{actorContact(row.actor)}</p>
                         <p className="text-xs text-slate">{t(`roles.${row.actor.role}`)}</p>
                       </td>
                       <td className="px-4 py-3">
@@ -161,7 +161,7 @@ export function AuditLogPage() {
                     <Badge tone={ACTION_TONE[row.action]}>{t(`admin.audit.actions.${row.action}`)}</Badge>
                   </div>
                   <p className="mt-1 truncate text-xs text-slate">
-                    {row.actor.email} · {t(`roles.${row.actor.role}`)}
+                    {actorContact(row.actor)} · {t(`roles.${row.actor.role}`)}
                     {row.patient && ` → ${row.patient.fullName} (${row.patient.uhid})`}
                   </p>
                   <p className="mt-0.5 text-xs text-faint">

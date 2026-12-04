@@ -1,7 +1,9 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from '../../config/prisma.ts'
 import { AppError } from '../../utils/AppError.ts'
 import { safeDecrypt } from '../../utils/crypto.ts'
+import { protectNid, readNid } from '../../utils/nid.ts'
+import { writeAudit } from '../../utils/audit.ts'
 import { getPagination } from '../../utils/pagination.ts'
 import { readReportFile } from '../../services/reportFiles.ts'
 import type { ListQuery, UpdateProfileInput } from './patient.schema.ts'
@@ -9,7 +11,7 @@ import type { ListQuery, UpdateProfileInput } from './patient.schema.ts'
 async function getPatientOrThrow(userId: string) {
   const patient = await prisma.patient.findUnique({
     where: { userId },
-    include: { user: { select: { email: true, phone: true } } },
+    include: { user: { select: { email: true, phone: true, phoneVerifiedAt: true } } },
   })
   if (!patient) throw AppError.forbidden('Patient profile not found')
   return patient
@@ -22,10 +24,11 @@ export async function getProfile(userId: string) {
   return {
     id: p.id,
     uhid: p.uhid,
-    nid: p.nid,
+    nid: readNid(p.nidEncrypted),
     fullName: p.fullName,
     email: p.user.email,
     phone: p.user.phone,
+    phoneVerifiedAt: p.user.phoneVerifiedAt,
     dateOfBirth: p.dateOfBirth,
     gender: p.gender,
     bloodGroup: p.bloodGroup,
@@ -33,6 +36,29 @@ export async function getProfile(userId: string) {
     chronicDiseases: p.chronicDiseases,
     createdAt: p.createdAt,
   }
+}
+
+/**
+ * Add an NID to an account made without one. It is set once: changing a saved NID is
+ * not self-service, so a stolen session cannot rewrite who the patient is.
+ */
+export async function addNid(userId: string, nid: string, ipAddress?: string | null) {
+  const p = await getPatientOrThrow(userId)
+  if (p.nidEncrypted) throw AppError.conflict('Your NID is already saved')
+
+  let saved
+  try {
+    saved = await prisma.patient.updateMany({ where: { id: p.id, nidEncrypted: null }, data: protectNid(nid) })
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw AppError.conflict('An account with this NID already exists')
+    }
+    throw err
+  }
+  if (saved.count === 0) throw AppError.conflict('Your NID is already saved')
+
+  await writeAudit({ actorUserId: userId, action: 'update', resource: `nid_added:${p.id}`, ipAddress: ipAddress ?? null })
+  return { nid }
 }
 
 export async function updateProfile(userId: string, input: UpdateProfileInput) {
@@ -172,12 +198,12 @@ export async function getLabReportFile(userId: string, reportId: string) {
 // ---------------------------------------------------------------- audit ("who saw my data")
 
 function actorDisplayName(actor: {
-  email: string
+  email: string | null
   doctor: { fullName: string } | null
   lab: { centerName: string } | null
   admin: { fullName: string } | null
 }): string {
-  return actor.doctor?.fullName ?? actor.lab?.centerName ?? actor.admin?.fullName ?? actor.email
+  return actor.doctor?.fullName ?? actor.lab?.centerName ?? actor.admin?.fullName ?? actor.email ?? 'HealthNexus BD'
 }
 
 export async function getAudit(userId: string, query: ListQuery) {

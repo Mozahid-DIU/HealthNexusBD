@@ -331,6 +331,7 @@ export async function listAudit(query: AuditQuery) {
       ? {
           OR: [
             { actor: { email: like(query.q) } },
+            { actor: { phone: like(query.q) } },
             { patient: { is: { OR: [{ uhid: like(query.q) }, { fullName: like(query.q) }] } } },
           ],
         }
@@ -350,7 +351,8 @@ export async function listAudit(query: AuditQuery) {
         resource: true,
         ipAddress: true,
         createdAt: true,
-        actor: { select: { email: true, role: true } },
+        // A patient may have no email: the admin then sees their phone number.
+        actor: { select: { email: true, phone: true, role: true } },
         patient: { select: { uhid: true, fullName: true } },
       },
     }),

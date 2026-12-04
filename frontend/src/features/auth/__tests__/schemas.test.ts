@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ZodTypeAny } from 'zod'
 import { i18n } from '@/i18n'
-import { doctorSchema, forgotSchema, labSchema, loginSchema, patientSchema, resetSchema } from '../schemas'
+import { doctorSchema, forgotSchema, labSchema, loginSchema, patientSchema, phoneSchema, resetSchema } from '../schemas'
 
 const BAD = {
   identifier: '',
@@ -20,6 +20,7 @@ const BAD = {
 describe('auth form schemas', () => {
   it.each([
     ['login', loginSchema],
+    ['phone', phoneSchema],
     ['patient', patientSchema],
     ['doctor', doctorSchema],
     ['lab', labSchema],
@@ -68,5 +69,18 @@ describe('auth form schemas', () => {
       password: 'Secret@123',
     })
     expect(ok.success).toBe(true)
+  })
+
+  it('lets a patient leave email and NID empty, but checks them when given', () => {
+    const base = { fullName: 'Rahim Uddin', password: 'Secret@123' }
+    expect(patientSchema.safeParse(base).success).toBe(true)
+    expect(patientSchema.safeParse({ ...base, email: '', nid: '' }).success).toBe(true)
+    expect(patientSchema.safeParse({ ...base, nid: '12345' }).success).toBe(false)
+    expect(patientSchema.safeParse({ ...base, email: 'nope' }).success).toBe(false)
+  })
+
+  it('accepts only a Bangladeshi mobile in the phone step', () => {
+    expect(phoneSchema.safeParse({ phone: '01711111111' }).success).toBe(true)
+    expect(phoneSchema.safeParse({ phone: '1711111111' }).success).toBe(false)
   })
 })

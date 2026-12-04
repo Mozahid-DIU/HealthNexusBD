@@ -84,7 +84,7 @@ describe('routing & guards', () => {
     const { router } = renderRoutes(routes, '/patient')
     await screen.findByRole('heading', { name: 'Welcome back' })
 
-    await userEvent.type(screen.getByLabelText('Email or phone'), user.email)
+    await userEvent.type(screen.getByLabelText('Email or phone'), user.email!)
     await userEvent.type(screen.getByLabelText('Password'), 'Secret@123')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 

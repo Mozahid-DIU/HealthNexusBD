@@ -81,8 +81,8 @@ const USERS: AdminUser[] = [
 ]
 
 const AUDIT: AuditRow[] = [
-  { id: 'e1', action: 'update', resource: 'doctor_rejected:d9 (Name does not match the registry)', ipAddress: '10.0.0.1', createdAt: new Date().toISOString(), actor: { email: 'admin@hn.bd', role: 'admin' }, patient: null },
-  { id: 'e2', action: 'view', resource: 'patient_profile:p1', ipAddress: null, createdAt: new Date().toISOString(), actor: { email: 'ayesha@hn.bd', role: 'doctor' }, patient: { uhid: 'BD-2026-01240', fullName: 'Nasrin Akter' } },
+  { id: 'e1', action: 'update', resource: 'doctor_rejected:d9 (Name does not match the registry)', ipAddress: '10.0.0.1', createdAt: new Date().toISOString(), actor: { email: 'admin@hn.bd', phone: '01700000000', role: 'admin' }, patient: null },
+  { id: 'e2', action: 'view', resource: 'patient_profile:p1', ipAddress: null, createdAt: new Date().toISOString(), actor: { email: 'ayesha@hn.bd', phone: '01710000002', role: 'doctor' }, patient: { uhid: 'BD-2026-01240', fullName: 'Nasrin Akter' } },
 ]
 
 const meta = (total: number) => ({ total, page: 1, limit: 12 })

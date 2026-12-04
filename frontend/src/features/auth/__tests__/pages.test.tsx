@@ -37,21 +37,28 @@ describe.each(['en', 'bn'] as const)('auth & landing pages in %s', (lang) => {
     await i18n.changeLanguage(lang)
     renderPage(<RegisterPage />, { path: '/register' })
 
-    for (const role of ['roles.doctor', 'roles.lab', 'roles.patient'] as const) {
+    for (const role of ['roles.doctor', 'roles.lab'] as const) {
       await userEvent.click(screen.getByRole('button', { name: t(role) }))
       expect(screen.getByRole('button', { name: t('auth.register.submit') })).toBeInTheDocument()
       if (lang === 'bn') expect(document.body.textContent).not.toMatch(ENGLISH_LEAKS)
     }
+    // Patients start with the phone number (the SMS code comes next).
+    await userEvent.click(screen.getByRole('button', { name: t('roles.patient') }))
+    expect(screen.getByRole('heading', { name: t('auth.register.phoneTitle') })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: t('auth.register.sendCode') })).toBeInTheDocument()
+    if (lang === 'bn') expect(document.body.textContent).not.toMatch(ENGLISH_LEAKS)
   })
 
   it('register validation errors are translated', async () => {
     await i18n.changeLanguage(lang)
     renderPage(<RegisterPage />, { path: '/register' })
 
-    await userEvent.click(screen.getByRole('button', { name: t('auth.register.submit') }))
+    await userEvent.click(screen.getByRole('button', { name: t('auth.register.sendCode') }))
+    expect(await screen.findByText(t('validation.phone'))).toBeInTheDocument()
 
+    await userEvent.click(screen.getByRole('button', { name: t('roles.doctor') }))
+    await userEvent.click(screen.getByRole('button', { name: t('auth.register.submit') }))
     expect(await screen.findByText(t('validation.email'))).toBeInTheDocument()
-    expect(screen.getByText(t('validation.nid'))).toBeInTheDocument()
   })
 
   it('forgot password renders translated copy', async () => {

@@ -18,6 +18,19 @@ export const authLimiter = rateLimit({
 })
 
 /**
+ * Each request to these endpoints texts a code (money, and a message on someone's
+ * phone), so they get a tighter per-IP budget on top of the per-number limits.
+ */
+export const smsCodeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTests,
+  handler: (_req, res) => sendError(res, 'Too many codes requested. Please try again in a few minutes.', 429),
+})
+
+/**
  * Token refresh gets its own, more generous budget. Every signed-in user refreshes about
  * once per access-token lifetime, and a whole clinic can share one public IP — counting
  * refreshes against the login/OTP limit would sign everyone out at once.

@@ -15,6 +15,8 @@ export type ErrorCode =
   | 'NEEDS_VERIFICATION' // reactivating a doctor/lab that was never verified: use Verifications
   | 'AI_UNAVAILABLE' // the Health Assistant's AI is down, busy or not configured — try again later
   | 'SMS_UNAVAILABLE' // the SMS gateway refused or could not be reached — try again later
+  | 'PHONE_NOT_VERIFIED' // registration without a valid phone-verification token — verify the number again
+  | 'OTP_LOCKED' // too many wrong guesses: this code is spent, only a new one helps
 
 /**
  * Operational error with an HTTP status code (and optionally a stable `code`). Throw
@@ -48,8 +50,8 @@ export class AppError extends Error {
   static conflict(msg = 'Conflict', code?: ErrorCode) {
     return new AppError(msg, 409, code)
   }
-  static tooMany(msg = 'Too many requests') {
-    return new AppError(msg, 429)
+  static tooMany(msg = 'Too many requests', code?: ErrorCode) {
+    return new AppError(msg, 429, code)
   }
   static unavailable(msg = 'Service unavailable', code?: ErrorCode) {
     return new AppError(msg, 503, code)

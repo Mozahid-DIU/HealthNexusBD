@@ -10,6 +10,7 @@ const profile: PatientProfileDetail = {
   fullName: 'Nasrin Akter',
   email: 'nasrin@hn.bd',
   phone: '01810000007',
+  phoneVerifiedAt: '2026-01-01T00:00:00Z',
   dateOfBirth: '2000-03-14T00:00:00.000Z',
   gender: 'female',
   bloodGroup: 'A-',

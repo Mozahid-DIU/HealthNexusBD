@@ -51,15 +51,17 @@ enum AdminLevel {
 // ---------------------- IDENTITY ----------------------
 
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  email        String     @unique
-  phone        String     @unique
-  passwordHash String     @map("password_hash")
-  role         UserRole
-  status       UserStatus @default(pending)
-  tokenVersion Int        @default(0) @map("token_version") // bumped on logout to invalidate refresh tokens
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id              String     @id @default(uuid()) @db.Uuid
+  email           String?    @unique // optional for patients (v2): a phone number is enough
+  phone           String     @unique
+  /// When the person proved they own `phone` with an SMS code; null = not verified yet.
+  phoneVerifiedAt DateTime?  @map("phone_verified_at") @db.Timestamptz(6)
+  passwordHash    String     @map("password_hash")
+  role            UserRole
+  status          UserStatus @default(pending)
+  tokenVersion    Int        @default(0) @map("token_version") // bumped on logout to invalidate refresh tokens
+  createdAt       DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   // 1-to-1 role profiles
   patient Patient?
@@ -90,11 +92,33 @@ model PasswordResetToken {
   @@map("password_reset_tokens")
 }
 
+/// A one-time SMS code that proves someone holds a phone number (registration, or an
+/// existing account confirming its number). Verified codes for registration also carry
+/// a single-use token that /auth/register consumes.
+model PhoneVerification {
+  id         String    @id @default(uuid()) @db.Uuid
+  phone      String
+  codeHash   String    @map("code_hash")
+  attempts   Int       @default(0) @db.SmallInt
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  verifiedAt DateTime? @map("verified_at") @db.Timestamptz(6)
+  /// SHA-256 of the registration token handed out after the code was verified.
+  tokenHash  String?   @unique @map("token_hash")
+  usedAt     DateTime? @map("used_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt])
+  @@map("phone_verifications")
+}
+
 model Patient {
   id              String    @id @default(uuid()) @db.Uuid
   userId          String    @unique @map("user_id") @db.Uuid
   uhid            String    @unique // BD-YYYY-XXXXX
-  nid             String    @unique
+  /// National ID or birth registration number, optional. AES-256-GCM ciphertext (utils/nid.ts).
+  nidEncrypted    String?   @map("nid")
+  /// Keyed hash of the NID: finds a duplicate without storing the number in plain text.
+  nidHash         String?   @unique @map("nid_hash")
   fullName        String    @map("full_name")
   dateOfBirth     DateTime? @map("date_of_birth") @db.Date
   gender          String?

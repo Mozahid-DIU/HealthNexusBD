@@ -51,8 +51,11 @@ export interface AdminProfile {
 
 export interface AuthUser {
   id: string
-  email: string
+  /** Patients may register with a phone number only. */
+  email: string | null
   phone: string
+  /** When the phone number was confirmed by SMS; null for accounts not yet confirmed. */
+  phoneVerifiedAt?: string | null
   role: Role
   status: UserStatus
   patient?: PatientProfile | null

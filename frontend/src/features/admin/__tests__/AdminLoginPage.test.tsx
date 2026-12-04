@@ -53,7 +53,7 @@ describe('admin console sign-in', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/login'))
     expect(await screen.findByRole('heading', { name: 'Sign in to the console' })).toBeInTheDocument()
 
-    await signInAs(admin.email)
+    await signInAs(admin.email!)
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/users'))
     expect(router.state.location.search).toBe('?q=rahim')
@@ -69,7 +69,7 @@ describe('admin console sign-in', () => {
     const { router } = renderRoutes(routes, '/admin/login')
     await screen.findByRole('heading', { name: 'Sign in to the console' })
 
-    await signInAs(patient.email)
+    await signInAs(patient.email!)
 
     expect(await screen.findByText('Incorrect email/phone or password.')).toHaveAttribute('role', 'alert')
     expect(router.state.location.pathname).toBe('/admin/login')

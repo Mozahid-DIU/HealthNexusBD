@@ -3,10 +3,13 @@
 export interface PatientProfileDetail {
   id: string
   uhid: string
-  nid: string
+  /** Optional since v2: many patients register without one. */
+  nid: string | null
   fullName: string
-  email: string
+  email: string | null
   phone: string
+  /** When the phone number was confirmed by SMS; null until then. */
+  phoneVerifiedAt: string | null
   dateOfBirth: string | null
   gender: string | null
   bloodGroup: string | null

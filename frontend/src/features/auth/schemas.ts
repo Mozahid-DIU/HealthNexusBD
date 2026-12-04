@@ -24,13 +24,21 @@ export const loginSchema = z.object({
 })
 export type LoginValues = z.infer<typeof loginSchema>
 
+/** NID or birth registration number: 10–17 digits. */
+export const nid = z.string().trim().regex(/^\d{10,17}$/, msg('validation.nid'))
+
+/** Patient registration, step 1: the number that gets the code. */
+export const phoneSchema = z.object({ phone })
+export type PhoneValues = z.infer<typeof phoneSchema>
+
+/** Step 3: the rest. The phone is already verified; email and NID are optional. */
 export const patientSchema = z.object({
   fullName,
-  nid: z.string().trim().regex(/^\d{10,17}$/, msg('validation.nid')),
-  email,
-  phone,
+  email: optional(email),
+  nid: optional(nid),
   password,
 })
+export type PatientValues = z.infer<typeof patientSchema>
 
 export const doctorSchema = z.object({
   fullName,

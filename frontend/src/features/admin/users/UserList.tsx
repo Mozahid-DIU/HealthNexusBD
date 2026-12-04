@@ -16,7 +16,7 @@ export function identity(user: AdminUser): { name: string; id: string | null } {
   if (user.doctor) return { name: user.doctor.fullName, id: user.doctor.bmdcNumber }
   if (user.lab) return { name: user.lab.centerName, id: user.lab.licenseNumber }
   if (user.admin) return { name: user.admin.fullName, id: null }
-  return { name: user.email, id: null }
+  return { name: user.email ?? user.phone, id: null }
 }
 
 function Action({ user, onToggle }: { user: AdminUser; onToggle: (user: AdminUser) => void }) {
@@ -105,8 +105,8 @@ export function UserList({ users, onToggle }: { users: AdminUser[]; onToggle: (u
                     </div>
                   </td>
                   <td className="px-4 py-3">
-                    <p className="max-w-[16rem] truncate text-body">{user.email}</p>
-                    <p className="text-xs text-slate">{user.phone}</p>
+                    {user.email && <p className="max-w-[16rem] truncate text-body">{user.email}</p>}
+                    <p className={user.email ? 'text-xs text-slate' : 'text-body'}>{user.phone}</p>
                   </td>
                   <td className="px-4 py-3">
                     <Badge tone={ROLE_TONE[user.role]}>{t(`roles.${user.role}`)}</Badge>
@@ -135,7 +135,7 @@ export function UserList({ users, onToggle }: { users: AdminUser[]; onToggle: (u
                 <p className="truncate font-semibold text-ink">{name}</p>
                 <p className="truncate text-xs text-slate">
                   {id && <span className="font-mono">{id} · </span>}
-                  {user.email}
+                  {user.email ?? user.phone}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={ROLE_TONE[user.role]}>{t(`roles.${user.role}`)}</Badge>

@@ -110,6 +110,7 @@ const PROFILE: PatientProfileDetail = {
   fullName: 'Nasrin Akter',
   email: 'nasrin@hn.bd',
   phone: '01810000007',
+  phoneVerifiedAt: '2026-01-01T00:00:00Z',
   dateOfBirth: '2000-03-14T00:00:00.000Z',
   gender: 'female',
   bloodGroup: 'A-',
@@ -463,5 +464,116 @@ describe('patient pages in Bangla', () => {
     await screen.findByRole('heading', { level: 1 })
     await waitFor(() => expect(screen.queryAllByRole('status', { name: 'কনটেন্ট লোড হচ্ছে' })).toHaveLength(0))
     expect(document.body.textContent).not.toMatch(ENGLISH)
+  })
+})
+
+describe('profile without NID or email (v2)', () => {
+  const BARE: PatientProfileDetail = { ...PROFILE, nid: null, email: null, phoneVerifiedAt: null }
+
+  it('shows "Not set", an unverified phone, and adds the NID once', async () => {
+    let profile = BARE
+    const { calls } = backend({
+      'GET /patient/profile': () => ({ body: envelope(profile) }),
+      'POST /patient/profile/nid': (call) => {
+        profile = { ...BARE, nid: (call.body as { nid: string }).nid }
+        return { status: 201, body: envelope({ nid: profile.nid }) }
+      },
+    })
+    renderRoutes(routes, '/patient/profile')
+
+    expect(await screen.findByRole('heading', { name: 'Add your NID' })).toBeInTheDocument()
+    expect(screen.getByText('Not set')).toBeInTheDocument()
+    expect(screen.getByText('Not verified')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('NID or birth registration no.'), '12345')
+    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
+    expect(await screen.findByText('NID must be 10–17 digits')).toBeInTheDocument()
+    expect(calls.some((c) => c.path === '/patient/profile/nid')).toBe(false)
+
+    await userEvent.clear(screen.getByLabelText('NID or birth registration no.'))
+    await userEvent.type(screen.getByLabelText('NID or birth registration no.'), '1985123456789')
+    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
+
+    expect(await screen.findByText('NID saved')).toBeInTheDocument()
+    expect(await screen.findByText('1985123456789')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add your NID' })).not.toBeInTheDocument()
+  })
+
+  it('explains an NID that another account already uses', async () => {
+    backend({
+      'GET /patient/profile': { body: envelope(BARE) },
+      'POST /patient/profile/nid': {
+        status: 409,
+        body: { success: false, data: null, error: 'An account with this NID already exists' },
+      },
+    })
+    renderRoutes(routes, '/patient/profile')
+
+    await userEvent.type(await screen.findByLabelText('NID or birth registration no.'), '1985123456789')
+    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
+
+    expect(await screen.findByText('An account with this NID already exists.')).toBeInTheDocument()
+  })
+
+  it('shows a verified badge and no NID form when both are set', async () => {
+    backend()
+    renderRoutes(routes, '/patient/profile')
+
+    expect(await screen.findByText('Verified')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add your NID' })).not.toBeInTheDocument()
+  })
+})
+
+describe('phone confirmation banner (accounts made before v2)', () => {
+  const UNVERIFIED: AuthUser = { ...USER, phoneVerifiedAt: null }
+  const VERIFIED: AuthUser = { ...USER, phoneVerifiedAt: '2026-12-05T00:00:00Z' }
+
+  it('confirms the number with the SMS code and then disappears', async () => {
+    useAuthStore.getState().setAuth(UNVERIFIED, 'access', 'refresh')
+    let me = UNVERIFIED
+    const { calls } = backend({
+      'GET /auth/me': () => ({ body: envelope(me) }),
+      'POST /auth/phone/code': { body: envelope({ expiresInMinutes: 5, devOtp: '246810' }) },
+      'POST /auth/phone/verify': () => {
+        me = VERIFIED
+        return { body: envelope({ phoneVerifiedAt: VERIFIED.phoneVerifiedAt }) }
+      },
+    })
+    renderRoutes(routes, '/patient')
+
+    expect(await screen.findByText('Confirm your phone number')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm now' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Use code' }))
+
+    expect(await screen.findByText('Phone number confirmed')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/auth/phone/verify')!.body).toEqual({ code: '246810' })
+    await waitFor(() => expect(screen.queryByText('Confirm your phone number')).not.toBeInTheDocument())
+  })
+
+  it('can be put off for now', async () => {
+    useAuthStore.getState().setAuth(UNVERIFIED, 'access', 'refresh')
+    backend({ 'GET /auth/me': { body: envelope(UNVERIFIED) } })
+    renderRoutes(routes, '/patient')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Not now' }))
+
+    expect(screen.queryByText('Confirm your phone number')).not.toBeInTheDocument()
+  })
+
+  it('checks the server for a session saved before phone verification existed', async () => {
+    useAuthStore.getState().setAuth(USER, 'access', 'refresh') // no phoneVerifiedAt at all
+    backend({ 'GET /auth/me': { body: envelope(UNVERIFIED) } })
+    renderRoutes(routes, '/patient')
+
+    expect(await screen.findByText('Confirm your phone number')).toBeInTheDocument()
+  })
+
+  it('is not shown once the number is verified', async () => {
+    useAuthStore.getState().setAuth(VERIFIED, 'access', 'refresh')
+    backend({ 'GET /auth/me': { body: envelope(VERIFIED) } })
+    renderRoutes(routes, '/patient')
+
+    expect(await screen.findByText('BD-2026-01240')).toBeInTheDocument()
+    expect(screen.queryByText('Confirm your phone number')).not.toBeInTheDocument()
   })
 })

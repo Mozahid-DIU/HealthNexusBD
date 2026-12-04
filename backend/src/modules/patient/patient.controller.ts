@@ -23,6 +23,10 @@ export const updateProfileController = asyncHandler(async (req: Request, res: Re
   return sendSuccess(res, await patientService.updateProfile(userId(req), req.body))
 })
 
+export const addNidController = asyncHandler(async (req: Request, res: Response) => {
+  return sendSuccess(res, await patientService.addNid(userId(req), req.body.nid, req.ip), 201)
+})
+
 export const getRecordsController = asyncHandler(async (req: Request, res: Response) => {
   const { data, meta } = await patientService.getRecords(userId(req), query(req))
   return sendSuccess(res, data, 200, meta)

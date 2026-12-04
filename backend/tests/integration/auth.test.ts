@@ -18,22 +18,40 @@ const patientBody = {
   nid: '1990123456789',
 }
 
+/** Registration steps 1 and 2: prove the number, get the token that step 3 needs. */
+async function phoneToken(phone: string): Promise<string> {
+  const sent = await request(app).post('/api/auth/register/phone').send({ phone })
+  expect(sent.status).toBe(200)
+  const proved = await request(app)
+    .post('/api/auth/register/phone/verify')
+    .send({ phone, code: sent.body.data.devOtp })
+  expect(proved.status).toBe(200)
+  return proved.body.data.phoneToken
+}
+
+/** A full patient registration with a verified phone. */
+async function registerPatient(body: Record<string, unknown> = patientBody) {
+  const token = await phoneToken(body.phone as string)
+  return request(app).post('/api/auth/register').send({ ...body, phoneToken: token })
+}
+
 beforeEach(resetDb)
 
 describe('POST /api/auth/register', () => {
   it('registers a patient as active and issues a UHID and tokens', async () => {
-    const res = await request(app).post('/api/auth/register').send(patientBody)
+    const res = await registerPatient()
 
     expect(res.status).toBe(201)
     expect(res.body.data.user.status).toBe('active')
     expect(res.body.data.user.patient.uhid).toMatch(/^BD-\d{4}-\d{5}$/)
+    expect(res.body.data.user.phoneVerifiedAt).toEqual(expect.any(String))
     expect(res.body.data.user).not.toHaveProperty('passwordHash')
     expect(res.body.data.accessToken).toEqual(expect.any(String))
     expect(res.body.data.refreshToken).toEqual(expect.any(String))
   })
 
   it('stores the password only as a bcrypt hash', async () => {
-    await request(app).post('/api/auth/register').send(patientBody)
+    await registerPatient()
 
     const user = await prisma.user.findUniqueOrThrow({ where: { email: patientBody.email } })
     expect(user.passwordHash).not.toContain(patientBody.password)
@@ -41,10 +59,8 @@ describe('POST /api/auth/register', () => {
   })
 
   it('rejects a duplicate email with 409', async () => {
-    await request(app).post('/api/auth/register').send(patientBody)
-    const res = await request(app)
-      .post('/api/auth/register')
-      .send({ ...patientBody, phone: '01722222222', nid: '1990123456700' })
+    await registerPatient()
+    const res = await registerPatient({ ...patientBody, phone: '01722222222', nid: '1990123456700' })
 
     expect(res.status).toBe(409)
   })

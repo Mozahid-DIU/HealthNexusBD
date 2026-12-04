@@ -7,7 +7,7 @@ import { ErrorState, LoadingBlock } from '@/components/ui/Feedback'
 import { useLanguage } from '@/i18n/useLanguage'
 import { formatDateTime, formatRelative } from '@/lib/format'
 import { adminApi, adminKeys } from '../api'
-import { describeAudit } from '../auditText'
+import { actorContact, describeAudit } from '../auditText'
 import type { AuditRow } from '../types'
 
 const FEED_SIZE = 6
@@ -64,7 +64,7 @@ export function RecentActivity() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold text-ink">{text}</p>
                   <p className="truncate text-xs text-slate">
-                    {row.actor.email} · {t(`roles.${row.actor.role}`)}
+                    {actorContact(row.actor)} · {t(`roles.${row.actor.role}`)}
                     {row.patient && ` → ${row.patient.fullName}`}
                   </p>
                 </div>
