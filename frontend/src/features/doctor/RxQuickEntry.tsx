@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { CornerDownLeft, ShieldCheck, WandSparkles } from 'lucide-react'
+import { CornerDownLeft, ListChecks, ShieldCheck } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { useLanguage } from '@/i18n/useLanguage'
@@ -79,7 +79,7 @@ export function RxQuickEntry({ onFill, disabled }: { onFill: (rows: MedicationRo
 
       <div className="space-y-3 p-3.5 sm:p-4">
         <div
-          className={`rounded-xl border bg-surface-soft/60 transition focus-within:bg-white focus-within:ring-4 ${
+          className={`rounded-xl border bg-white transition focus-within:ring-4 ${
             tooMany ? 'border-red-400 focus-within:ring-red-100' : 'border-line focus-within:border-brand focus-within:ring-brand/10'
           }`}
         >
@@ -100,7 +100,7 @@ export function RxQuickEntry({ onFill, disabled }: { onFill: (rows: MedicationRo
             aria-busy={parse.isPending}
             aria-invalid={tooMany}
             aria-describedby={tooMany ? `${hintId} ${errorId}` : hintId}
-            className="block min-h-22 w-full resize-y bg-transparent px-4 py-2 font-mono text-[13.5px] leading-6 text-ink outline-none placeholder:font-sans placeholder:text-faint read-only:opacity-60 disabled:opacity-60"
+            className="block min-h-22 w-full resize-y bg-transparent px-4 py-2 text-sm leading-6 text-ink outline-none placeholder:text-faint read-only:opacity-60 disabled:opacity-60"
           />
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line/80 px-3 py-2">
             <p id={hintId} className="mr-auto flex items-center gap-2 text-xs text-faint">
@@ -118,7 +118,7 @@ export function RxQuickEntry({ onFill, disabled }: { onFill: (rows: MedicationRo
               </span>
             </p>
             <Button size="sm" onClick={send} disabled={!canSend}>
-              <WandSparkles aria-hidden className="h-4 w-4" />
+              <ListChecks aria-hidden className="h-4 w-4" />
               {parse.isPending ? t('doctor.visit.quickReading') : t('doctor.visit.quickFill')}
             </Button>
           </div>
@@ -139,7 +139,7 @@ export function RxQuickEntry({ onFill, disabled }: { onFill: (rows: MedicationRo
                 onClick={() => addExample(line)}
                 disabled={busy}
                 aria-label={t('doctor.visit.quickAddExample', { line })}
-                className="max-w-full rounded-full border border-line bg-white px-3 py-1 text-left font-mono wrap-break-word whitespace-normal text-[11.5px] text-body transition hover:border-brand/40 hover:bg-brand/5 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50"
+                className="max-w-full rounded-full border border-line bg-white px-3 py-1 text-[12px] text-left wrap-break-word whitespace-normal text-body transition hover:border-brand/40 hover:bg-brand/5 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand disabled:opacity-50"
               >
                 {line}
               </button>

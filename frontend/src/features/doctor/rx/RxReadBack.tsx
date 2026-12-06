@@ -92,7 +92,7 @@ export function RxReadBack({ lines, onClose }: { lines: ParsedLine[]; onClose: (
   const sources = [...new Set(lines.map((l) => l.source))]
 
   return (
-    <div className="rx-rise rounded-2xl border border-teal/25 bg-linear-to-b from-teal/6 to-white p-3.5 sm:p-4">
+    <div className="rx-rise rounded-xl border border-line bg-surface-soft p-3.5 sm:p-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="text-sm font-extrabold text-ink">{t('doctor.visit.quickFilled', { count: formatNumber(meds.length, lang) })}</p>
