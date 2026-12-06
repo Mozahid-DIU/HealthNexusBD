@@ -17,7 +17,18 @@ import { translateApiError } from '@/lib/errors'
 import { toast } from '@/stores/toast'
 import { doctorApi, doctorKeys } from './api'
 import type { AiSummary, ClinicalProfile } from './types'
-import { FREQUENCIES, emptyMedication, emptyVisit, toPayloads, visitSchema, type VisitValues } from './visitForm'
+import { RxQuickEntry } from './RxQuickEntry'
+import {
+  FREQUENCIES,
+  MAX_MEDICATIONS,
+  emptyMedication,
+  emptyVisit,
+  isBlankMedication,
+  toPayloads,
+  visitSchema,
+  type MedicationRow,
+  type VisitValues,
+} from './visitForm'
 
 /** `prescriptionPending` holds the prescription still to save, with why it failed. */
 type Saved = { recordId: string; prescriptionPending: VisitValues | null; prescriptionError: unknown }
@@ -116,6 +127,7 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
     control,
     handleSubmit,
     reset,
+    getValues,
     formState: { errors },
   } = useForm<VisitValues>({ resolver: zodResolver(visitSchema), defaultValues: emptyVisit() })
   const meds = useFieldArray({ control, name: 'medications' })
@@ -181,6 +193,13 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
   const allergies = profile.allergies
   const medError = (i: number) => errors.medications?.[i]?.name?.message
 
+  /** Parsed rows take the place of empty rows; rows the doctor already wrote stay. */
+  const fillFromQuickEntry = (rows: MedicationRow[]) => {
+    const kept = getValues('medications').filter((m) => !isBlankMedication(m))
+    const next = [...kept, ...rows].slice(0, MAX_MEDICATIONS)
+    meds.replace(next.length ? next : [emptyMedication()])
+  }
+
   return (
     <form onSubmit={handleSubmit((v) => save.mutate(v))} noValidate className="space-y-6">
       {save.isError && <FormError error={save.error} />}
@@ -234,6 +253,8 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
           </p>
         )}
 
+        <RxQuickEntry onFill={fillFromQuickEntry} disabled={save.isPending} />
+
         <datalist id="frequency-options">
           {FREQUENCIES.map((f) => (
             <option key={f} value={f} />
@@ -278,7 +299,7 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
             </li>
           ))}
         </ul>
-        <Button variant="outline" size="sm" onClick={() => meds.append(emptyMedication())} disabled={meds.fields.length >= 30}>
+        <Button variant="outline" size="sm" onClick={() => meds.append(emptyMedication())} disabled={meds.fields.length >= MAX_MEDICATIONS}>
           <Plus aria-hidden className="h-4 w-4" />
           {t('doctor.visit.addMed')}
         </Button>

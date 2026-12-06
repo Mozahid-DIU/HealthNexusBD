@@ -12,6 +12,7 @@ import type {
   NewPrescription,
   NewRecord,
   NomineeCodeRequest,
+  ParsedLine,
   SearchResult,
 } from './types'
 
@@ -59,5 +60,7 @@ export const doctorApi = {
   addPrescription: (recordId: string, body: NewPrescription) =>
     api.post<{ id: string; recordId: string; createdAt: string }>(`/doctor/records/${id(recordId)}/prescription`, body),
   aiSummary: (recordId: string) => api.post<AiSummary>(`/doctor/records/${id(recordId)}/ai-summary`),
+  /** v2: typed prescription lines → fields to check. Saves nothing. */
+  parsePrescription: (text: string) => api.post<{ lines: ParsedLine[] }>('/doctor/prescriptions/parse', { text }),
   aiOverview: (patientId: string) => api.get<AiOverview>(`/doctor/patients/${id(patientId)}/ai-overview`),
 }

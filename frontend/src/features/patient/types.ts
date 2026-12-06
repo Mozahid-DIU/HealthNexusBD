@@ -23,6 +23,12 @@ export interface Medication {
   dose: string
   frequency: string
   duration?: string
+  /** v2: set when the doctor filled the row with the prescription parser (and kept it). */
+  generic?: string
+  /** Doses per time of day: [morning, noon, night] or [morning, noon, evening, night]. */
+  schedule?: number[]
+  timing?: 'before_food' | 'after_food'
+  asNeeded?: boolean
 }
 
 export interface Prescription {

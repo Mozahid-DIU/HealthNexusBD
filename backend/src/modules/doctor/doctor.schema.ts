@@ -23,6 +23,23 @@ const medicationSchema = z.object({
   dose: z.string().trim().min(1).max(60),
   frequency: z.string().trim().min(1).max(60),
   duration: z.string().trim().max(60).optional(),
+  // v2 Phase 3, optional: structure from the prescription parser, so the patient sees a
+  // schedule ("morning 1, night 1, after food") without re-reading the frequency text.
+  generic: z.string().trim().min(1).max(200).optional(),
+  schedule: z.array(z.number().min(0).max(20)).min(1).max(6).optional(),
+  timing: z.enum(['before_food', 'after_food']).optional(),
+  asNeeded: z.boolean().optional(),
+})
+
+/** Free-text prescription lines for the parser: up to 15 lines of up to 300 characters. */
+export const parsePrescriptionSchema = z.object({
+  text: z
+    .string()
+    .trim()
+    .min(2, 'Write at least one medicine')
+    .max(3000)
+    .refine((t) => t.split(/\r?\n/).filter((l) => l.trim()).length <= 15, 'Up to 15 lines at a time')
+    .refine((t) => t.split(/\r?\n/).every((l) => l.trim().length <= 300), 'Each line can be up to 300 characters'),
 })
 
 export const createRecordSchema = z.object({
@@ -59,3 +76,4 @@ export type SearchQuery = z.infer<typeof searchQuerySchema>
 export type ListQuery = z.infer<typeof listQuerySchema>
 export type CreateRecordInput = z.infer<typeof createRecordSchema>
 export type PrescriptionInput = z.infer<typeof prescriptionSchema>
+export type ParsePrescriptionInput = z.infer<typeof parsePrescriptionSchema>

@@ -3,8 +3,9 @@ import { asyncHandler } from '../../utils/asyncHandler.ts'
 import { sendPdf, sendSuccess } from '../../utils/apiResponse.ts'
 import { AppError } from '../../utils/AppError.ts'
 import * as doctorService from './doctor.service.ts'
-import type { ListQuery, SearchQuery } from './doctor.schema.ts'
+import type { ListQuery, ParsePrescriptionInput, SearchQuery } from './doctor.schema.ts'
 import { getAiOverview } from './doctor.overview.ts'
+import { parsePrescription } from '../../services/rx/rxParser.ts'
 
 function userId(req: Request): string {
   if (!req.user) throw AppError.unauthorized()
@@ -76,4 +77,11 @@ export const aiOverviewController = asyncHandler(async (req: Request, res: Respo
 
 export const patientProfileController = asyncHandler(async (req: Request, res: Response) => {
   return sendSuccess(res, await doctorService.getPatientProfile(userId(req), req.params.id, req.ip))
+})
+
+/** Only an active (verified) doctor may use the parser; it reads no patient data. */
+export const parsePrescriptionController = asyncHandler(async (req: Request, res: Response) => {
+  await doctorService.getActiveDoctor(userId(req))
+  const lines = await parsePrescription((req.body as ParsePrescriptionInput).text)
+  return sendSuccess(res, { lines })
 })

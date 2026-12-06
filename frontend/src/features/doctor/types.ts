@@ -1,4 +1,4 @@
-import type { AiSummary, LabReport, Prescription, RecordAuthor } from '@/features/patient/types'
+import type { AiSummary, LabReport, Medication, Prescription, RecordAuthor } from '@/features/patient/types'
 
 export type { AiSummary, LabReport, Medication, Prescription } from '@/features/patient/types'
 
@@ -126,7 +126,31 @@ export interface NewRecord {
 }
 
 export interface NewPrescription {
-  medications: Array<{ name: string; dose: string; frequency: string; duration?: string }>
+  medications: Medication[]
   recommendedTests?: string[]
   notes?: string
+}
+
+/** Prescription parser (v2 Phase 3): POST /doctor/prescriptions/parse. */
+export type RxSource = 'healthnexus-med' | 'gemini' | 'rules'
+
+export interface ParsedMed {
+  brand: string
+  generic: string | null
+  strength: string | null
+  form: string | null
+  schedule: number[] | null
+  timing: 'before_food' | 'after_food' | null
+  days: number | null
+  ongoing: boolean
+  prn: boolean
+  note: string | null
+  /** The brand is in the DGDA drug list and the generic is the list's. */
+  verified: boolean
+}
+
+export interface ParsedLine {
+  line: string
+  meds: ParsedMed[]
+  source: RxSource
 }

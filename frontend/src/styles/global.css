@@ -96,6 +96,10 @@ body {
   transform-origin: bottom right;
   animation: assistant-pop 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+/* Quick prescription: what the model read settles in under the composer. */
+.rx-rise {
+  animation: auth-rise 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
 .auth-ecg {
   /* Longer than the line on any screen (the stroke doesn't scale with the viewBox). */
   stroke-dasharray: 4000;

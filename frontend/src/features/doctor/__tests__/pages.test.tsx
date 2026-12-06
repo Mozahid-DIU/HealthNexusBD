@@ -380,6 +380,91 @@ describe('new visit', () => {
     expect(calls.filter((c) => c.path === '/doctor/patients/p1/ai-overview').length).toBeGreaterThan(1)
   })
 
+  it('fills medicine rows from quick prescription lines and saves their structure', async () => {
+    const parsed = {
+      lines: [
+        {
+          line: 'Tab. Napa 500 1+1+1 খাবার পরে ৫ দিন',
+          source: 'healthnexus-med',
+          meds: [{ brand: 'Napa', generic: 'Paracetamol', strength: '500 mg', form: 'Tablet', schedule: [1, 1, 1],
+            timing: 'after_food', days: 5, ongoing: false, prn: false, note: null, verified: true }],
+        },
+        {
+          line: 'Tab. Unknownol 10 0+0+1 চলবে',
+          source: 'rules',
+          meds: [{ brand: 'Unknownol', generic: null, strength: '10 mg', form: 'Tablet', schedule: [0, 0, 1],
+            timing: null, days: null, ongoing: true, prn: false, note: null, verified: false }],
+        },
+      ],
+    }
+    const { calls } = backend({ 'POST /doctor/prescriptions/parse': { body: envelope(parsed) } })
+    renderRoutes(routes, '/doctor/patients/p1?tab=visit')
+
+    await userEvent.type(await screen.findByLabelText('Diagnosis'), 'Fever')
+    await userEvent.type(screen.getByLabelText('Clinical note'), 'Viral fever.')
+    await userEvent.type(screen.getByLabelText('Prescription lines'), 'Tab. Napa 500 1+1+1 খাবার পরে ৫ দিন{Enter}Tab. Unknownol 10 0+0+1 চলবে')
+    await userEvent.click(screen.getByRole('button', { name: 'Fill in the medicines' }))
+
+    expect(await screen.findByText('Medicines filled in: 2')).toBeInTheDocument()
+    expect(screen.getByText('Generic: Paracetamol')).toBeInTheDocument()
+    expect(screen.getByText('Not in the drug list — check the name')).toBeInTheDocument()
+    expect(screen.getByText('HealthNexus-Med')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/doctor/prescriptions/parse')!.body).toEqual({
+      text: 'Tab. Napa 500 1+1+1 খাবার পরে ৫ দিন\nTab. Unknownol 10 0+0+1 চলবে',
+    })
+
+    const names = screen.getAllByLabelText('Medicine') as HTMLInputElement[]
+    expect(names.map((n) => n.value)).toEqual(['Napa', 'Unknownol'])
+    const frequencies = screen.getAllByLabelText('Frequency') as HTMLInputElement[]
+    expect(frequencies.map((f) => f.value)).toEqual(['1+1+1 pc', '0+0+1'])
+    // The doctor changes the second frequency: its parsed schedule must not be saved.
+    await userEvent.clear(frequencies[1])
+    await userEvent.type(frequencies[1], 'HS')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save visit' }))
+    expect(await screen.findByText('Visit saved')).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/doctor/records/r-new/prescription')!.body).toEqual({
+      medications: [
+        { name: 'Napa', dose: '500 mg', frequency: '1+1+1 pc', duration: '5 days', generic: 'Paracetamol', schedule: [1, 1, 1], timing: 'after_food' },
+        { name: 'Unknownol', dose: '10 mg', frequency: 'HS', duration: 'Continue' },
+      ],
+    })
+  })
+
+  it('shows which model reads the lines, its test results, and adds example lines', async () => {
+    backend({})
+    renderRoutes(routes, '/doctor/patients/p1?tab=visit')
+
+    const about = await screen.findByRole('button', { name: 'About the model' })
+    expect(about).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(about)
+    expect(about).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByText('92.1%')).toBeInTheDocument()
+    expect(screen.getByText('Gemini on the same lines: 4.7%')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Model card on Hugging Face/ })).toHaveAttribute(
+      'href',
+      'https://huggingface.co/Mozahid501/healthnexus-med',
+    )
+    await userEvent.click(about)
+
+    const lines = screen.getByLabelText('Prescription lines') as HTMLTextAreaElement
+    await userEvent.click(screen.getByRole('button', { name: 'Add example line: Tab. Napa 500 1+1+1 খাবার পরে ৫ দিন' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Add example line: Tab Montair 10 0+0+1 চলবে' }))
+    expect(lines.value).toBe('Tab. Napa 500 1+1+1 খাবার পরে ৫ দিন\nTab Montair 10 0+0+1 চলবে')
+    expect(screen.getByText('2/15 lines')).toBeInTheDocument()
+  })
+
+  it('says so when no medicine could be read, and keeps the rows', async () => {
+    backend({ 'POST /doctor/prescriptions/parse': { body: envelope({ lines: [] }) } })
+    renderRoutes(routes, '/doctor/patients/p1?tab=visit')
+
+    await userEvent.type(await screen.findByLabelText('Prescription lines'), '???')
+    await userEvent.click(screen.getByRole('button', { name: 'Fill in the medicines' }))
+
+    expect(await screen.findByText(/No medicine could be read/)).toBeInTheDocument()
+    expect(screen.getAllByLabelText('Medicine')).toHaveLength(1)
+  })
+
   it('retries only the prescription if it failed, never duplicating the visit', async () => {
     let rxAttempts = 0
     const { calls } = backend({

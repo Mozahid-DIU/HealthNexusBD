@@ -111,7 +111,8 @@ Legend — 🔓 public · 🔒 auth required · roles in `[ ]`.
 | GET | `/patients/:id/lab-reports` | The patient's lab reports, each with a `fileUrl` **(requires active session)**. Audited as `view`. |
 | GET | `/patients/:id/lab-reports/:reportId/file` | Decrypted report PDF **(requires active session)**. Audited as `view`. 404 if the report belongs to a different patient. |
 | POST | `/records` | Create a medical record (diagnosis, symptoms) → AES-256 encrypted. |
-| POST | `/records/:id/prescription` | Add prescription (medications, recommended tests). |
+| POST | `/records/:id/prescription` | Add prescription (medications, recommended tests). Each medication may also carry the optional structure the prescription parser produced: `generic`, `schedule` (doses per time of day, e.g. `[1,0,1]`), `timing` (`before_food` / `after_food`), `asNeeded`. The patient sees these as a plain schedule ("Morning 1 · Night 1 · after food"). |
+| POST | `/prescriptions/parse` | v2: `{ text }` (up to 15 lines of up to 300 characters) → `{ lines: [{ line, source, meds }] }`. Reads prescription lines written the usual way ("Napa 500 1+1+1 খাবার পরে ৫ দিন") into fields for the doctor to check. Each line goes to HealthNexus-Med (our fine-tuned model, when `RX_MODEL_URL` is set), then Gemini, then built-in rules; `source` says which answered. Each med is checked against the DGDA drug list: `verified` is true when the brand is listed and the generic is the list's own (a generic the list does not give is never returned). Saves nothing, reads no patient data, not audited. Rate limit: 60 per 15 min per IP. |
 | POST | `/records/:id/ai-summary` | Generate AI clinical summary (Gemini), plus `sideEffects`: per prescribed medicine `{ drug, en, bn }` with `common`, `serious` and `advice` for the patient. Falls back to a built-in list when Gemini is unavailable. |
 
 ---

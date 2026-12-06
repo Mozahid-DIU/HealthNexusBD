@@ -2,11 +2,12 @@ import { Router } from 'express'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
-import { searchLimiter } from '../../middleware/rateLimit.ts'
+import { rxParseLimiter, searchLimiter } from '../../middleware/rateLimit.ts'
 import {
   createRecordSchema,
   idParamSchema,
   listQuerySchema,
+  parsePrescriptionSchema,
   patientReportParamsSchema,
   prescriptionSchema,
   searchQuerySchema,
@@ -17,6 +18,7 @@ import {
   aiSummaryController,
   createRecordController,
   myPatientsController,
+  parsePrescriptionController,
   patientProfileController,
   patientLabReportFileController,
   patientLabReportsController,
@@ -59,6 +61,8 @@ doctorRouter.post(
   validate(prescriptionSchema),
   addPrescriptionController,
 )
+// v2 Phase 3: read typed prescription lines into fields for the doctor to check. Saves nothing.
+doctorRouter.post('/prescriptions/parse', rxParseLimiter, validate(parsePrescriptionSchema), parsePrescriptionController)
 doctorRouter.post(
   '/records/:id/ai-summary',
   validate(idParamSchema, 'params'),

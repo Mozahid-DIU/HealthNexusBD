@@ -43,6 +43,11 @@ export const envSchema = z.object({
   GEMINI_API_KEY: z.string().optional().default(''),
   // Optional: models to try in order, comma-separated (see services/gemini.ts).
   GEMINI_MODELS: z.string().optional(),
+  // Optional: the HealthNexus-Med prescription parser (v2 Phase 3, ml/serve). Unset → the
+  // parser goes straight to Gemini, then to the built-in rules.
+  // Empty (as in .env.example) means "not set": the parser then uses Gemini, then rules.
+  RX_MODEL_URL: z.union([z.string().url(), z.literal('')]).optional(),
+  RX_MODEL_API_KEY: z.string().optional().default(''),
   SMS_API_KEY: z.string().optional().default(''),
   SMS_SENDER_ID: z.string().optional().default(''),
   SMS_API_URL: z.string().optional().default('https://bulksmsbd.net/api/smsapi'),

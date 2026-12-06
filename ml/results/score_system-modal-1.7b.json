@@ -1,0 +1,33 @@
+{
+ "system": "system-modal-1.7b",
+ "lines": 157,
+ "valid_json_%": 100.0,
+ "line_exact_%": 53.5,
+ "med_exact_%": 56.7,
+ "extra_meds": 8,
+ "generic_wrong_%": 0.6,
+ "generic_unknown_%": 9.9,
+ "brand_%": 85.4,
+ "generic_%": 89.5,
+ "strength_%": 87.7,
+ "form_%": 93.6,
+ "schedule_%": 85.4,
+ "timing_%": 97.7,
+ "days_%": 94.2,
+ "ongoing_%": 97.7,
+ "prn_%": 98.2,
+ "field_avg_%": 92.1,
+ "by_tag": {
+  "abbrev": 93.3,
+  "bangla": 94.1,
+  "basic": 97.4,
+  "bn_script": 66.7,
+  "english": 84.4,
+  "hard": 93.5,
+  "liquid": 94.4,
+  "multi": 96.6,
+  "other": 91.9,
+  "prn": 97.2,
+  "typo": 90.4
+ }
+}

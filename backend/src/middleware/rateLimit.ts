@@ -58,6 +58,19 @@ export const searchLimiter = rateLimit({
   handler: (_req, res) => sendError(res, 'Too many searches. Please wait a few minutes.', 429),
 })
 
+/**
+ * The prescription parser calls our model server and Gemini (both limited, Gemini metered):
+ * plenty for a doctor writing prescriptions, too little to use it as a free parsing API.
+ */
+export const rxParseLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTests,
+  handler: (_req, res) => sendError(res, 'Too many requests. Please wait a few minutes.', 429),
+})
+
 /** General limiter for the rest of the API. */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,

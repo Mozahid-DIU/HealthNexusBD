@@ -40,6 +40,7 @@ const ROUTES: Array<{ method: 'get' | 'post'; path: string; role: Role }> = [
   { method: 'get', path: '/api/doctor/patients/00000000-0000-0000-0000-000000000000/lab-reports', role: 'doctor' },
   { method: 'get', path: '/api/doctor/search?uhid=BD-2026-00001', role: 'doctor' },
   { method: 'post', path: '/api/doctor/records', role: 'doctor' },
+  { method: 'post', path: '/api/doctor/prescriptions/parse', role: 'doctor' },
   { method: 'get', path: '/api/consent/sessions', role: 'doctor' },
   { method: 'post', path: '/api/consent/request', role: 'doctor' },
   { method: 'get', path: '/api/lab/uploads', role: 'lab' },

@@ -5,11 +5,33 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDateTime } from '@/lib/format'
 import { asList } from '@/features/patient/text'
 import type { AiSummary, Medication, Prescription, SideEffect, SideEffectText } from '@/features/patient/types'
+import { doseTimes, formatSchedule } from './schedule'
 
 /* Read-only clinical views shared by the patient and doctor dashboards (strings: clinical.*). */
 
 function medicationsOf(p: Prescription): Medication[] {
   return Array.isArray(p.medications) ? p.medications.filter((m) => m && typeof m.name === 'string') : []
+}
+
+const formatAmount = (n: number) => formatSchedule([n])
+
+/** "Morning 1 · Night 1 · after food", from the structure the prescription parser saved. */
+function ScheduleLine({ med }: { med: Medication }) {
+  const { t } = useTranslation()
+  const times = doseTimes(med.schedule)
+  const parts = [
+    ...(times ?? []).map(({ slot, amount }) => `${t(`clinical.schedule.${slot}`)} ${formatAmount(amount)}`),
+    ...(med.timing === 'after_food' ? [t('clinical.schedule.afterFood')] : []),
+    ...(med.timing === 'before_food' ? [t('clinical.schedule.beforeFood')] : []),
+    ...(med.asNeeded ? [t('clinical.schedule.asNeeded')] : []),
+  ]
+  if (parts.length === 0) return null
+  return (
+    <span className="mt-0.5 block text-xs font-semibold text-teal">
+      <span className="sr-only">{t('clinical.schedule.label')}: </span>
+      {parts.join(' · ')}
+    </span>
+  )
 }
 
 export function PrescriptionCard({ prescription }: { prescription: Prescription }) {
@@ -32,9 +54,17 @@ export function PrescriptionCard({ prescription }: { prescription: Prescription 
             <tbody className="divide-y divide-line">
               {meds.map((m, i) => (
                 <tr key={`${m.name}-${i}`}>
-                  <td className="px-4 py-2.5 font-semibold text-ink">{m.name}</td>
+                  <td className="px-4 py-2.5 font-semibold text-ink">
+                    {m.name}
+                    {typeof m.generic === 'string' && m.generic && (
+                      <span className="block text-xs font-normal text-slate">{m.generic}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-2.5 text-body">{m.dose}</td>
-                  <td className="px-4 py-2.5 text-body">{m.frequency}</td>
+                  <td className="px-4 py-2.5 text-body">
+                    {m.frequency}
+                    <ScheduleLine med={m} />
+                  </td>
                   <td className="px-4 py-2.5 text-body">{m.duration ?? '—'}</td>
                 </tr>
               ))}

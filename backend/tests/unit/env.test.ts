@@ -30,4 +30,10 @@ describe('environment defaults', () => {
     expect(parsed.NODE_ENV).toBe('production')
     expect(resolveOtpMode(parsed.NODE_ENV, parsed.OTP_MODE)).toBe('real')
   })
+
+  it('accepts the HealthNexus-Med URL left empty, as .env.example has it, and rejects a malformed one', () => {
+    expect(envSchema.parse({ ...minimal, RX_MODEL_URL: '' }).RX_MODEL_URL).toBe('')
+    expect(envSchema.parse({ ...minimal, RX_MODEL_URL: 'https://rx.example.com' }).RX_MODEL_URL).toBe('https://rx.example.com')
+    expect(envSchema.safeParse({ ...minimal, RX_MODEL_URL: 'not a url' }).success).toBe(false)
+  })
 })
