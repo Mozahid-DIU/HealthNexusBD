@@ -454,6 +454,56 @@ describe('new visit', () => {
     expect(screen.getByText('2/15 lines')).toBeInTheDocument()
   })
 
+  it('answers a question about the chart with numbered sources', async () => {
+    const answer = {
+      mode: 'ai',
+      found: true,
+      answer: 'On Metformin 500 mg twice daily [1]. HbA1c was 8.4% [2].',
+      citations: [
+        { n: 1, kind: 'prescription', sourceId: 'rx1', recordId: 'r1', date: '2026-12-01T10:00:00Z', title: 'Type 2 Diabetes', excerpt: 'Medicines: Metformin, 500mg, BD.' },
+        { n: 2, kind: 'visit', sourceId: 'r1', recordId: 'r1', date: '2026-12-01T10:00:00Z', title: 'Type 2 Diabetes', excerpt: 'Doctor’s note: HbA1c 8.4%.' },
+      ],
+    }
+    const { calls } = backend({ 'POST /doctor/patients/p1/ask': { body: envelope(answer) } })
+    renderRoutes(routes, '/doctor/patients/p1?tab=ask')
+
+    await userEvent.type(await screen.findByLabelText('Your question'), 'Diabetes medicines?{Enter}')
+
+    expect(await screen.findByText(/On Metformin 500 mg twice daily/)).toBeInTheDocument()
+    expect(calls.find((c) => c.path === '/doctor/patients/p1/ask')!.body).toEqual({ question: 'Diabetes medicines?' })
+    expect(screen.getByText('Medicines: Metformin, 500mg, BD.')).toBeInTheDocument()
+    const marker = screen.getByRole('button', { name: 'Source 2' })
+    await userEvent.click(marker)
+    expect(document.getElementById(marker.getAttribute('aria-controls')!)).toHaveFocus()
+  })
+
+  it('says plainly when the record has nothing, and shows matching sources when the AI is down', async () => {
+    let call = 0
+    backend({
+      'POST /doctor/patients/p1/ask': () => {
+        call += 1
+        return call === 1
+          ? { body: envelope({ mode: 'ai', found: false, answer: '', citations: [] }) }
+          : {
+              body: envelope({
+                mode: 'search',
+                found: null,
+                answer: '',
+                citations: [{ n: 1, kind: 'profile', sourceId: 'p1', recordId: null, date: '2026-01-01T00:00:00Z', title: 'Profile', excerpt: 'Allergies: Penicillin.' }],
+              }),
+            }
+      },
+    })
+    renderRoutes(routes, '/doctor/patients/p1?tab=ask')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Any allergies?' }))
+    expect(await screen.findByText('The record has nothing on this.')).toBeInTheDocument()
+
+    await userEvent.type(screen.getByLabelText('Your question'), 'Allergies?{Enter}')
+    expect(await screen.findByText(/The AI is not available right now/)).toBeInTheDocument()
+    expect(screen.getByText('Allergies: Penicillin.')).toBeInTheDocument()
+  })
+
   it('says so when no medicine could be read, and keeps the rows', async () => {
     backend({ 'POST /doctor/prescriptions/parse': { body: envelope({ lines: [] }) } })
     renderRoutes(routes, '/doctor/patients/p1?tab=visit')

@@ -5,6 +5,7 @@ import type {
   AiOverview,
   AiSummary,
   BreakGlassResult,
+  ChartAnswer,
   ChartRecord,
   ClinicalProfile,
   ConsentedPatient,
@@ -63,4 +64,5 @@ export const doctorApi = {
   /** v2: typed prescription lines → fields to check. Saves nothing. */
   parsePrescription: (text: string) => api.post<{ lines: ParsedLine[] }>('/doctor/prescriptions/parse', { text }),
   aiOverview: (patientId: string) => api.get<AiOverview>(`/doctor/patients/${id(patientId)}/ai-overview`),
+  askChart: (patientId: string, question: string) => api.post<ChartAnswer>(`/doctor/patients/${id(patientId)}/ask`, { question }),
 }

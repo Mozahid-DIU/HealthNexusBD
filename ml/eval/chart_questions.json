@@ -1,0 +1,54 @@
+{
+  "about": "Ask-the-chart evaluation: questions about the seeded demo patients (backend/prisma/seed*.ts), each with the record piece that answers it, or none. 'gold' lists acceptable sources: a kind and a title pattern (case-insensitive regex). An empty gold list means the record does not answer the question.",
+  "questions": [
+    { "uhid": "BD-2026-01234", "q": "What diabetes medicines is the patient on?", "gold": [{ "kind": "prescription", "title": "Type 2 Diabetes" }] },
+    { "uhid": "BD-2026-01234", "q": "What was the HbA1c?", "gold": [{ "kind": "visit", "title": "Type 2 Diabetes" }] },
+    { "uhid": "BD-2026-01234", "q": "Any drug allergies?", "gold": [{ "kind": "profile" }] },
+    { "uhid": "BD-2026-01234", "q": "What was the blood pressure reading?", "gold": [{ "kind": "visit", "title": "Hypertension" }] },
+    { "uhid": "BD-2026-01234", "q": "রক্তচাপের জন্য কোন ওষুধ দেওয়া হয়েছে?", "gold": [{ "kind": "prescription", "title": "Hypertension" }, { "kind": "visit", "title": "Hypertension" }] },
+    { "uhid": "BD-2026-01234", "q": "Has a lipid profile been ordered?", "gold": [{ "kind": "prescription", "title": "Hypertension" }] },
+    { "uhid": "BD-2026-01234", "q": "Has the patient had a heart attack?", "gold": [] },
+    { "uhid": "BD-2026-01234", "q": "Any history of tuberculosis?", "gold": [] },
+
+    { "uhid": "BD-2026-01235", "q": "What inhaler was prescribed?", "gold": [{ "kind": "prescription", "title": "Asthma" }, { "kind": "visit", "title": "Acute Bronchial Asthma" }] },
+    { "uhid": "BD-2026-01235", "q": "How did the patient respond to nebulisation?", "gold": [{ "kind": "visit", "title": "Acute Bronchial Asthma" }] },
+    { "uhid": "BD-2026-01235", "q": "Is the asthma controlled now?", "gold": [{ "kind": "visit", "title": "Asthma review" }] },
+    { "uhid": "BD-2026-01235", "q": "শ্বাসকষ্ট কতদিন ধরে ছিল?", "gold": [{ "kind": "visit", "title": "Acute Bronchial Asthma" }] },
+    { "uhid": "BD-2026-01235", "q": "Was a chest X-ray ordered?", "gold": [{ "kind": "prescription", "title": "Asthma" }] },
+    { "uhid": "BD-2026-01235", "q": "Does the patient have diabetes?", "gold": [] },
+
+    { "uhid": "BD-2026-01236", "q": "What was the TSH level?", "gold": [{ "kind": "visit", "title": "Hypothyroidism" }] },
+    { "uhid": "BD-2026-01236", "q": "What dose of levothyroxine?", "gold": [{ "kind": "visit", "title": "Hypothyroidism" }, { "kind": "prescription", "title": "Hypothyroidism" }] },
+    { "uhid": "BD-2026-01236", "q": "Is the patient allergic to sulfa drugs?", "gold": [{ "kind": "profile" }] },
+    { "uhid": "BD-2026-01236", "q": "ভিটামিন ডি-র জন্য কী করা হয়েছে?", "gold": [{ "kind": "visit", "title": "Vitamin D" }, { "kind": "prescription", "title": "Vitamin D" }] },
+    { "uhid": "BD-2026-01236", "q": "When should TSH be rechecked?", "gold": [{ "kind": "visit", "title": "Hypothyroidism" }] },
+    { "uhid": "BD-2026-01236", "q": "Any kidney disease?", "gold": [] },
+
+    { "uhid": "BD-2026-01237", "q": "What is the eGFR?", "gold": [{ "kind": "visit", "title": "Chronic Kidney Disease" }] },
+    { "uhid": "BD-2026-01237", "q": "Any kidney problem?", "gold": [{ "kind": "visit", "title": "Kidney|CKD" }, { "kind": "profile" }, { "kind": "prescription", "title": "Kidney|CKD" }] },
+    { "uhid": "BD-2026-01237", "q": "Is potassium normal?", "gold": [{ "kind": "visit", "title": "CKD review" }] },
+    { "uhid": "BD-2026-01237", "q": "What diet was advised?", "gold": [{ "kind": "visit", "title": "Chronic Kidney Disease" }] },
+    { "uhid": "BD-2026-01237", "q": "প্রস্রাবে প্রোটিন পাওয়া গেছে?", "gold": [{ "kind": "visit", "title": "Chronic Kidney Disease" }] },
+    { "uhid": "BD-2026-01237", "q": "Does the patient have asthma?", "gold": [] },
+
+    { "uhid": "BD-2026-01238", "q": "What was the haemoglobin?", "gold": [{ "kind": "visit", "title": "Anaemia" }] },
+    { "uhid": "BD-2026-01238", "q": "Was iron started?", "gold": [{ "kind": "visit", "title": "Anaemia" }, { "kind": "prescription", "title": "Anaemia" }] },
+    { "uhid": "BD-2026-01238", "q": "Was serum ferritin ordered?", "gold": [{ "kind": "prescription", "title": "Anaemia" }] },
+    { "uhid": "BD-2026-01238", "q": "Any latex allergy?", "gold": [{ "kind": "profile" }] },
+    { "uhid": "BD-2026-01238", "q": "Any thyroid problem?", "gold": [] },
+
+    { "uhid": "BD-2026-01239", "q": "What was the blood pressure?", "gold": [{ "kind": "visit", "title": "Hypertension" }] },
+    { "uhid": "BD-2026-01239", "q": "Was an ECG ordered?", "gold": [{ "kind": "prescription", "title": "Hypertension" }] },
+    { "uhid": "BD-2026-01239", "q": "Can the patient take aspirin?", "gold": [{ "kind": "profile" }] },
+    { "uhid": "BD-2026-01239", "q": "রোগীর কি ডায়াবেটিস আছে?", "gold": [] },
+
+    { "uhid": "BD-2026-01240", "q": "What insulin regimen is the patient on?", "gold": [{ "kind": "visit", "title": "Type 1 Diabetes" }, { "kind": "prescription", "title": "Type 1 Diabetes" }] },
+    { "uhid": "BD-2026-01240", "q": "Was the insulin dose changed?", "gold": [{ "kind": "visit", "title": "Type 1 Diabetes" }] },
+    { "uhid": "BD-2026-01240", "q": "Any high blood pressure?", "gold": [] },
+
+    { "uhid": "BD-2026-01241", "q": "Is the patient on a statin?", "gold": [{ "kind": "visit", "title": "Dyslipidaemia" }, { "kind": "prescription", "title": "Dyslipidaemia" }] },
+    { "uhid": "BD-2026-01241", "q": "When should lipids be repeated?", "gold": [{ "kind": "visit", "title": "Dyslipidaemia" }] },
+    { "uhid": "BD-2026-01241", "q": "Was a liver function test ordered?", "gold": [{ "kind": "prescription", "title": "Dyslipidaemia" }] },
+    { "uhid": "BD-2026-01241", "q": "কোনো অ্যালার্জি আছে?", "gold": [{ "kind": "profile" }] }
+  ]
+}

@@ -42,6 +42,11 @@ export const parsePrescriptionSchema = z.object({
     .refine((t) => t.split(/\r?\n/).every((l) => l.trim().length <= 300), 'Each line can be up to 300 characters'),
 })
 
+/** v2 Phase 4: a question about one patient's record (never stored, only audited as asked). */
+export const askChartSchema = z.object({
+  question: z.string().trim().min(3, 'Write a question').max(500, 'Up to 500 characters'),
+})
+
 export const createRecordSchema = z.object({
   patientId: z.string().uuid('Invalid patient id'),
   diagnosis: z.string().trim().min(2, 'Diagnosis is required').max(200),
@@ -77,3 +82,4 @@ export type ListQuery = z.infer<typeof listQuerySchema>
 export type CreateRecordInput = z.infer<typeof createRecordSchema>
 export type PrescriptionInput = z.infer<typeof prescriptionSchema>
 export type ParsePrescriptionInput = z.infer<typeof parsePrescriptionSchema>
+export type AskChartInput = z.infer<typeof askChartSchema>

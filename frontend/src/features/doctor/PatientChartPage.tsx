@@ -18,10 +18,11 @@ import { ChartRecords } from './ChartRecords'
 import { AiOverviewCard } from './AiOverviewCard'
 import { ageFrom } from './helpers'
 import { NewVisitForm } from './NewVisitForm'
+import { AskChart } from './ask/AskChart'
 import type { ClinicalProfile } from './types'
 
-type Tab = 'records' | 'labs' | 'visit'
-const TABS: Tab[] = ['records', 'labs', 'visit']
+type Tab = 'records' | 'labs' | 'ask' | 'visit'
+const TABS: Tab[] = ['records', 'labs', 'ask', 'visit']
 const POLL_MS = 30_000
 
 const isConsentLost = (error: unknown) => error instanceof ApiError && error.code === 'CONSENT_REQUIRED'
@@ -153,6 +154,13 @@ export function PatientChartPage() {
   // The visit form mounts on first use and then stays mounted (hidden on other tabs), so
   // glancing at the records never throws away a half-written visit.
   const [visitMounted, setVisitMounted] = useState(tab === 'visit')
+  // Same for the questions asked: they stay while the doctor checks a source in another tab.
+  const [askMounted, setAskMounted] = useState(tab === 'ask')
+  const openTab = (next: Tab) => {
+    if (next === 'visit') setVisitMounted(true)
+    if (next === 'ask') setAskMounted(true)
+    setParams(next === 'records' ? {} : { tab: next }, { replace: true })
+  }
 
   const profile = useQuery({
     queryKey: doctorKeys.profile(patientId),
@@ -238,18 +246,22 @@ export function PatientChartPage() {
       <Tabs
         label={t('doctor.chart.tabsLabel')}
         value={tab}
-        onChange={(next) => {
-          if (next === 'visit') setVisitMounted(true)
-          setParams(next === 'records' ? {} : { tab: next }, { replace: true })
-        }}
+        onChange={(next) => openTab(next as Tab)}
         tabs={[
           { id: 'records', label: t('doctor.chart.tabRecords') },
           { id: 'labs', label: t('doctor.chart.tabLabs') },
+          { id: 'ask', label: t('doctor.chart.tabAsk') },
           { id: 'visit', label: t('doctor.chart.tabNewVisit') },
         ]}
       >
         {tab === 'records' && <ChartRecords patientId={patientId} />}
         {tab === 'labs' && <ChartLabs patientId={patientId} />}
+        {/* Asking only reads, so it works under emergency access too. */}
+        {(askMounted || tab === 'ask') && (
+          <div hidden={tab !== 'ask'}>
+            <AskChart patientId={patientId} onOpenTab={openTab} />
+          </div>
+        )}
         {/* Break-glass is read-only: no visit form, just why and what to do instead. */}
         {readOnly
           ? tab === 'visit' && (

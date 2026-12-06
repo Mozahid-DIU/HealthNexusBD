@@ -2,8 +2,9 @@ import { Router } from 'express'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
-import { rxParseLimiter, searchLimiter } from '../../middleware/rateLimit.ts'
+import { chartAskLimiter, rxParseLimiter, searchLimiter } from '../../middleware/rateLimit.ts'
 import {
+  askChartSchema,
   createRecordSchema,
   idParamSchema,
   listQuerySchema,
@@ -15,6 +16,7 @@ import {
 import {
   addPrescriptionController,
   aiOverviewController,
+  askChartController,
   aiSummaryController,
   createRecordController,
   myPatientsController,
@@ -36,6 +38,14 @@ doctorRouter.get('/patients', myPatientsController)
 doctorRouter.get('/patients/:id', validate(idParamSchema, 'params'), patientProfileController)
 // UC-06: AI briefing on the whole history (consent-gated, audited, cached while unchanged).
 doctorRouter.get('/patients/:id/ai-overview', validate(idParamSchema, 'params'), aiOverviewController)
+// v2 Phase 4: "Ask the chart", answered from this patient's record with sources (consent-gated, audited).
+doctorRouter.post(
+  '/patients/:id/ask',
+  chartAskLimiter,
+  validate(idParamSchema, 'params'),
+  validate(askChartSchema),
+  askChartController,
+)
 doctorRouter.get(
   '/patients/:id/records',
   validate(idParamSchema, 'params'),

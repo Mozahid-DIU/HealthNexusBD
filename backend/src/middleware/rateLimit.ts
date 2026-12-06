@@ -71,6 +71,21 @@ export const rxParseLimiter = rateLimit({
   handler: (_req, res) => sendError(res, 'Too many requests. Please wait a few minutes.', 429),
 })
 
+/**
+ * "Ask the chart" reads a whole record and calls Gemini twice per question: enough for a
+ * doctor working through a chart, not for scripted scraping of one.
+ */
+export const chartAskLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  // Per doctor, not per IP: doctors behind one hospital network do not share the limit.
+  keyGenerator: (req) => `chart-ask:${req.user?.id ?? 'anonymous'}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTests,
+  handler: (_req, res) => sendError(res, 'Too many questions. Please wait a few minutes.', 429),
+})
+
 /** General limiter for the rest of the API. */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,

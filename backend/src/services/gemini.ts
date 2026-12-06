@@ -130,3 +130,43 @@ export async function geminiJson(request: Omit<GeminiRequest, 'json'>): Promise<
   }
   throw lastError
 }
+
+// ---------------------------------------------------------------- embeddings
+
+/** Multilingual (Bangla and English share one space), 768 numbers per text. */
+export const EMBEDDING_MODEL = 'gemini-embedding-001'
+export const EMBEDDING_DIMENSIONS = 768
+/** The API takes at most 100 texts per call. */
+const EMBED_BATCH = 100
+
+export type EmbeddingTask = 'RETRIEVAL_DOCUMENT' | 'RETRIEVAL_QUERY'
+
+/** One vector per text, in order. Throws if Gemini is not configured or does not answer. */
+export async function geminiEmbed(texts: string[], task: EmbeddingTask): Promise<number[][]> {
+  if (!isGeminiConfigured()) throw new Error('Gemini is not configured')
+  const out: number[][] = []
+  for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+    const batch = texts.slice(i, i + EMBED_BATCH)
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${EMBEDDING_MODEL}:batchEmbedContents`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+      body: JSON.stringify({
+        requests: batch.map((text) => ({
+          model: `models/${EMBEDDING_MODEL}`,
+          content: { parts: [{ text }] },
+          taskType: task,
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+        })),
+      }),
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+    })
+    if (!res.ok) throw new Error(`Gemini embedding error: ${res.status}`)
+    const payload = (await res.json()) as { embeddings?: Array<{ values?: number[] }> }
+    const vectors = payload.embeddings?.map((e) => e.values ?? [])
+    if (!vectors || vectors.length !== batch.length || vectors.some((v) => v.length !== EMBEDDING_DIMENSIONS)) {
+      throw new Error('Gemini embedding returned the wrong shape')
+    }
+    out.push(...vectors)
+  }
+  return out
+}

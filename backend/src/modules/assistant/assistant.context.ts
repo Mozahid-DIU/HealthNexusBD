@@ -146,7 +146,8 @@ export async function pdfText(pdf: Buffer): Promise<string> {
   }
 }
 
-async function reportText(reportId: string, fileRef: string, patientName: string): Promise<string> {
+/** A report's de-identified text (cached; '' for a scanned image). Also read by "Ask the chart". */
+export async function reportText(reportId: string, fileRef: string, patientName: string): Promise<string> {
   const cached = reportTextCache.get(reportId)
   if (cached && cached.expires > Date.now()) return cached.text
   const text = deidentifyNote(await pdfText(await readReportFile(fileRef)), [patientName]).slice(0, MAX_REPORT_CHARS)

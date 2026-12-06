@@ -172,6 +172,7 @@ model Patient {
   auditSubjects  AuditLog[]      @relation("SubjectLogs")
   notifications  Notification[]
   nominees       Nominee[]
+  recordChunks   RecordChunk[]
 
   @@map("patients")
 }
@@ -307,6 +308,28 @@ model LabReport {
 
   @@index([uploadedAt]) // admin activity trends
   @@map("lab_reports")
+}
+
+/// v2 "Ask the chart": one searchable piece of a patient's visit, prescription or lab report.
+/// Only the embedding is kept, never the text: the text is rebuilt from the encrypted source
+/// when a doctor asks, and a keyed hash of it tells when the source changed.
+model RecordChunk {
+  id          String   @id @default(uuid()) @db.Uuid
+  patientId   String   @map("patient_id") @db.Uuid
+  /// visit | prescription | lab
+  sourceKind  String   @map("source_kind")
+  sourceId    String   @map("source_id") @db.Uuid
+  chunkNo     Int      @map("chunk_no")
+  /// HMAC-SHA256 of the de-identified chunk text (key derived from AES_SECRET_KEY).
+  contentHash String   @map("content_hash")
+  embedding   Float[]  @db.Real
+  model       String
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@unique([patientId, sourceKind, sourceId, chunkNo])
+  @@map("record_chunks")
 }
 
 // ---------------------- CONSENT ENGINE ----------------------

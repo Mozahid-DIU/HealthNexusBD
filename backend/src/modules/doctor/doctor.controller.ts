@@ -3,7 +3,8 @@ import { asyncHandler } from '../../utils/asyncHandler.ts'
 import { sendPdf, sendSuccess } from '../../utils/apiResponse.ts'
 import { AppError } from '../../utils/AppError.ts'
 import * as doctorService from './doctor.service.ts'
-import type { ListQuery, ParsePrescriptionInput, SearchQuery } from './doctor.schema.ts'
+import type { AskChartInput, ListQuery, ParsePrescriptionInput, SearchQuery } from './doctor.schema.ts'
+import { askChart } from './chart/ask.ts'
 import { getAiOverview } from './doctor.overview.ts'
 import { parsePrescription } from '../../services/rx/rxParser.ts'
 
@@ -77,6 +78,12 @@ export const aiOverviewController = asyncHandler(async (req: Request, res: Respo
 
 export const patientProfileController = asyncHandler(async (req: Request, res: Response) => {
   return sendSuccess(res, await doctorService.getPatientProfile(userId(req), req.params.id, req.ip))
+})
+
+/** v2 Phase 4: a question answered from this patient's record only, with sources. */
+export const askChartController = asyncHandler(async (req: Request, res: Response) => {
+  const { question } = req.body as AskChartInput
+  return sendSuccess(res, await askChart(userId(req), req.params.id, question, req.ip))
 })
 
 /** Only an active (verified) doctor may use the parser; it reads no patient data. */

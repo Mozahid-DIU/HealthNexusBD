@@ -154,3 +154,28 @@ export interface ParsedLine {
   meds: ParsedMed[]
   source: RxSource
 }
+
+/** v2 Phase 4, "Ask the chart": where a cited piece of the record came from. */
+export type ChartSourceKind = 'profile' | 'visit' | 'prescription' | 'lab'
+
+export interface ChartCitation {
+  n: number
+  kind: ChartSourceKind
+  sourceId: string
+  /** The visit a prescription belongs to; the visit itself for a visit. */
+  recordId: string | null
+  date: string
+  title: string
+  /** The de-identified text the answer was read from. */
+  excerpt: string
+}
+
+export interface ChartAnswer {
+  /** 'ai': written from the sources. 'search': AI unavailable, matching sources only. */
+  mode: 'ai' | 'search'
+  /** Whether the record answers the question (null when only searched). */
+  found: boolean | null
+  /** The answer with [n] markers pointing at citations. */
+  answer: string
+  citations: ChartCitation[]
+}

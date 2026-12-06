@@ -202,3 +202,50 @@ cd backend && npx tsx ../ml/eval/run_system.ts modal-1.7b   # end-to-end check
 ```
 
 Scores for every system are in `ml/results/score_*.json`.
+
+## 9. Ask the chart (Phase 4)
+
+A doctor with an active session asks about one patient in Bangla or English. The answer
+comes only from that patient's profile, visits, prescriptions and lab report text, with a
+numbered source after every point, or says the record has nothing on it.
+
+**How it works.** The record is cut into de-identified pieces (`backend/src/modules/doctor/chart/`).
+Pieces are ranked two ways and the lists fused (reciprocal rank fusion): by words (BM25,
+written for this project) and by meaning (`gemini-embedding-001`, multilingual). Only the
+embedding of each piece is stored (`record_chunks`), never its text. Gemini writes the answer
+from the top 6 pieces; the backend removes any citation number that points at no source and
+treats an answer with no valid source as "not in the record".
+
+**Evaluation** (`ml/eval/eval_chart.ts`, questions in `ml/eval/chart_questions.json`): 42
+questions about the 8 seeded demo patients, 7 in Bangla. 34 are answered by the record, each
+with its correct source(s) marked; 8 are not (e.g. "Has the patient had a heart attack?").
+
+| Measure | Result |
+|---|---|
+| Correct source in the top 5, words only (BM25) | 76.5% |
+| Correct source in the top 5, words + meaning | **100%** |
+| Answerable questions answered with a correct source | **100%** (34 / 34) |
+| Unanswerable questions answered "not in the record" | **100%** (8 / 8) |
+| Answers written by the AI (not the search-only fallback) | 100% |
+| Median time to write an answer | 1.0 s |
+
+Words alone missed mostly Bangla questions and different wording ("blood pressure" against a
+note that says "BP 150/95"); meaning found all of them.
+
+One rule mattered for honesty. Before it, questions such as "Does the patient have diabetes?"
+were sometimes answered "No [1]", citing the profile's list of conditions (62.5–87.5% honest
+across two runs). Something missing from a record is not evidence that it is absent, so the
+model is now told never to answer "no" from silence, only when a source says so (for example
+"no known allergies"). With that rule all 8 were answered "not in the record", and the 34
+answerable questions still all had a correct source.
+
+**Hardening after code review:** the doctor's question is de-identified too (a name or UHID
+typed into it never reaches Gemini); source text and the question are fenced as data, not
+instructions; an uncited line is dropped; at most 300 pieces and 4 PDFs at a time per
+question; after an embedding failure, words alone are used for a minute; the limit is 30
+questions per 15 minutes per doctor.
+
+**Limits.** The seeded record is small (1–2 visits per patient), so finding the right piece is
+easier than in a long real history; the lab report PDFs in the seed are placeholders, so lab
+text was not tested here. The question set was written by the project author. Retrieved text
+goes to Gemini after de-identification; identity hidden inside free text cannot be ruled out.
