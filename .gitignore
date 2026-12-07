@@ -1,0 +1,9 @@
+# The project report and the supervisor's signature stay on this PC only: they hold a
+# signature and personal details, and are not part of the app.
+report/
+Supervisors Digital sign/
+
+# Python caches and Office lock files, anywhere
+__pycache__/
+*.pyc
+~$*
