@@ -123,7 +123,7 @@ export function AnswerView({ entryId, result, onOpenTab }: { entryId: string; re
       <div className="flex gap-3 rounded-xl border border-dashed border-line bg-surface-soft px-4 py-3">
         <SearchX aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-slate" />
         <div>
-          <p className="text-sm font-semibold text-ink">{t('doctor.ask.notFound')}</p>
+          <p className="text-sm font-semibold text-ink">{result.answer || t('doctor.ask.notFound')}</p>
           <p className="mt-0.5 text-xs text-slate">{t('doctor.ask.notFoundHint')}</p>
         </div>
       </div>

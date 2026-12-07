@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bm25Scores, cosine, rankChunks, tokenize } from '../../src/modules/doctor/chart/search.ts'
 import { medicineText, splitText } from '../../src/modules/doctor/chart/chunks.ts'
-import { checkCitations, chunkHash, normaliseMarkers } from '../../src/modules/doctor/chart/ask.ts'
+import { checkCitations, chunkHash, normaliseMarkers, notFound } from '../../src/modules/doctor/chart/ask.ts'
 
 describe('Ask the chart: words', () => {
   it('splits words of any script, normalises Bangla digits and drops stopwords', () => {
@@ -95,6 +95,18 @@ describe('Ask the chart: citations', () => {
     const checked = checkCitations('- On Metformin [1]\n- Smokes 10 a day\n- Allergic to penicillin [7]\n- HbA1c 8.4% [2]', 3)
     expect(checked.text).toBe('- On Metformin [1]\n- HbA1c 8.4% [2]')
     expect(checked.used).toEqual([1, 2])
+  })
+
+  it('keeps a short "not recorded" sentence for the question, without source numbers', () => {
+    expect(notFound('No kidney problem is recorded [2].')).toEqual({ mode: 'ai', found: false, answer: 'No kidney problem is recorded.', citations: [] })
+    expect(notFound('কিডনির কোনো সমস্যার উল্লেখ নেই।').answer).toBe('কিডনির কোনো সমস্যার উল্লেখ নেই।')
+    expect(notFound('x'.repeat(300)).answer).toBe('')
+  })
+
+  it('reads source numbers written in Bangla digits, as Bangla answers often do', () => {
+    expect(normaliseMarkers('পরীক্ষা করতে বলা হয়েছে [১]। সাপ্লিমেন্ট শুরু [১][২]।')).toBe('পরীক্ষা করতে বলা হয়েছে [1]। সাপ্লিমেন্ট শুরু [1][2]।')
+    expect(checkCitations('ভিটামিন ডি শুরু হয়েছে [২]।', 3).used).toEqual([2])
+    expect(normaliseMarkers('অ্যালার্জি আছে [1]। নথিতে আছে [1।')).toBe('অ্যালার্জি আছে [1]। নথিতে আছে ।')
   })
 
   it('reads lists and ranges of source numbers', () => {

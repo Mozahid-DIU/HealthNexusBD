@@ -4,6 +4,7 @@
  */
 export const en = {
   common: {
+    slowServer: 'Starting the server… After a quiet spell the first request can take up to a minute. Please wait.',
     appName: 'HealthNexus BD',
     home: 'Home',
     login: 'Log in',
@@ -72,6 +73,7 @@ export const en = {
     needsVerification: 'This account has not been verified yet. Approve it from Verifications instead.',
     invalidInput: 'Some details are not valid. Please check the form and try again.',
     network: 'Cannot reach the server. Check your internet connection and try again.',
+    timeout: 'The server took too long to answer. It may still be starting up: please try again in a moment.',
     sessionExpired: 'Your session has ended. Please log in again.',
     accountSuspended: 'This account has been suspended. Contact the administrator.',
     accountPending: 'Your account is waiting for admin verification.',

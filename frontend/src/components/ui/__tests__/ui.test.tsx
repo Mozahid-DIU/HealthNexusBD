@@ -7,6 +7,7 @@ import { Tabs } from '../Tabs'
 import { Pagination } from '../Pagination'
 import { Toaster } from '../Toaster'
 import { ErrorState } from '../Feedback'
+import { SlowServerHint } from '../SlowServerHint'
 import { toast, useToastStore } from '@/stores/toast'
 import { ApiError } from '@/lib/api'
 import { i18n } from '@/i18n'
@@ -224,5 +225,21 @@ describe('ErrorState', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Cannot reach the server')
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onRetry).toHaveBeenCalled()
+  })
+})
+
+describe('SlowServerHint', () => {
+  it('appears only after a request has been waiting a few seconds, and goes when it ends', async () => {
+    vi.useFakeTimers()
+    try {
+      const { rerender } = render(<SlowServerHint active />)
+      expect(screen.queryByRole('status')).toBeNull()
+      act(() => vi.advanceTimersByTime(5000))
+      expect(screen.getByRole('status')).toHaveTextContent(/Starting the server/)
+      rerender(<SlowServerHint active={false} />)
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

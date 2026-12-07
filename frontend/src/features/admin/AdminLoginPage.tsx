@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -14,6 +15,8 @@ import { Input } from '@/components/ui/Input'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
+import { SlowServerHint } from '@/components/ui/SlowServerHint'
+import { wakeServer } from '@/lib/api'
 
 /** Hairline grid that fades toward the edges, behind the console card. */
 const GRID_STYLE = {
@@ -29,6 +32,7 @@ const GRID_STYLE = {
  * answers anyone else exactly like a wrong password.
  */
 export function AdminLoginPage() {
+  useEffect(wakeServer, [])
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -132,6 +136,7 @@ export function AdminLoginPage() {
               <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending}>
                 {mutation.isPending ? t('admin.login.submitting') : t('admin.login.submit')}
               </Button>
+              <SlowServerHint active={mutation.isPending} />
             </form>
           </div>
 

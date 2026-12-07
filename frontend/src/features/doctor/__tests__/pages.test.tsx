@@ -465,7 +465,7 @@ describe('new visit', () => {
       ],
     }
     const { calls } = backend({ 'POST /doctor/patients/p1/ask': { body: envelope(answer) } })
-    renderRoutes(routes, '/doctor/patients/p1?tab=ask')
+    renderRoutes(routes, '/doctor/patients/p1/ask')
 
     await userEvent.type(await screen.findByLabelText('Your question'), 'Diabetes medicines?{Enter}')
 
@@ -477,13 +477,20 @@ describe('new visit', () => {
     expect(document.getElementById(marker.getAttribute('aria-controls')!)).toHaveFocus()
   })
 
+  it('offers Ask the chart from the chart, as its own page', async () => {
+    backend({})
+    renderRoutes(routes, '/doctor/patients/p1')
+    const link = await screen.findByRole('link', { name: /Ask the chart/ })
+    expect(link).toHaveAttribute('href', '/doctor/patients/p1/ask')
+  })
+
   it('says plainly when the record has nothing, and shows matching sources when the AI is down', async () => {
     let call = 0
     backend({
       'POST /doctor/patients/p1/ask': () => {
         call += 1
         return call === 1
-          ? { body: envelope({ mode: 'ai', found: false, answer: '', citations: [] }) }
+          ? { body: envelope({ mode: 'ai', found: false, answer: 'No smoking history is recorded for this patient.', citations: [] }) }
           : {
               body: envelope({
                 mode: 'search',
@@ -494,10 +501,11 @@ describe('new visit', () => {
             }
       },
     })
-    renderRoutes(routes, '/doctor/patients/p1?tab=ask')
+    renderRoutes(routes, '/doctor/patients/p1/ask')
 
     await userEvent.click(await screen.findByRole('button', { name: 'Any allergies?' }))
-    expect(await screen.findByText('The record has nothing on this.')).toBeInTheDocument()
+    // The AI's own words for this question, not a generic message.
+    expect(await screen.findByText('No smoking history is recorded for this patient.')).toBeInTheDocument()
 
     await userEvent.type(screen.getByLabelText('Your question'), 'Allergies?{Enter}')
     expect(await screen.findByText(/The AI is not available right now/)).toBeInTheDocument()

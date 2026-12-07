@@ -18,6 +18,7 @@ import { authApi } from './api'
 import { PhoneCodeForm } from './PhoneCodeForm'
 import { routeForUser } from './redirect'
 import { patientSchema, phoneSchema, type PatientValues, type PhoneValues } from './schemas'
+import { SlowServerHint } from '@/components/ui/SlowServerHint'
 
 type Step =
   | { name: 'phone'; phone?: string; error?: unknown }
@@ -177,6 +178,7 @@ function PhoneStep({
       <Button type="submit" size="lg" className="w-full" disabled={send.isPending}>
         {send.isPending ? t('auth.register.sendingCode') : t('auth.register.sendCode')}
       </Button>
+      <SlowServerHint active={send.isPending} />
     </form>
   )
 }

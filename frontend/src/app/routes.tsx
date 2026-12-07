@@ -75,6 +75,7 @@ const DOCTOR_PAGES: RouteObject[] = [
       { path: 'find', lazy: doctorPage(() => import('@/features/doctor/FindPatientPage'), 'FindPatientPage') },
       { path: 'patients', lazy: doctorPage(() => import('@/features/doctor/MyPatientsPage'), 'MyPatientsPage') },
       { path: 'patients/:patientId', lazy: doctorPage(() => import('@/features/doctor/PatientChartPage'), 'PatientChartPage') },
+      { path: 'patients/:patientId/ask', lazy: doctorPage(() => import('@/features/doctor/ask/AskChartPage'), 'AskChartPage') },
     ],
   },
 ]

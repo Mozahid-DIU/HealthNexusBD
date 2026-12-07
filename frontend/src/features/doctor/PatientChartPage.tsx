@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
-import { ArrowLeft, Clock, ShieldOff, Siren, TriangleAlert, WifiOff } from 'lucide-react'
+import { ArrowLeft, ChevronRight, Clock, MessageCircleQuestion, ShieldOff, Siren, TriangleAlert, WifiOff } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { ErrorState, LoadingBlock } from '@/components/ui/Feedback'
@@ -18,11 +18,10 @@ import { ChartRecords } from './ChartRecords'
 import { AiOverviewCard } from './AiOverviewCard'
 import { ageFrom } from './helpers'
 import { NewVisitForm } from './NewVisitForm'
-import { AskChart } from './ask/AskChart'
 import type { ClinicalProfile } from './types'
 
-type Tab = 'records' | 'labs' | 'ask' | 'visit'
-const TABS: Tab[] = ['records', 'labs', 'ask', 'visit']
+type Tab = 'records' | 'labs' | 'visit'
+const TABS: Tab[] = ['records', 'labs', 'visit']
 const POLL_MS = 30_000
 
 const isConsentLost = (error: unknown) => error instanceof ApiError && error.code === 'CONSENT_REQUIRED'
@@ -154,11 +153,8 @@ export function PatientChartPage() {
   // The visit form mounts on first use and then stays mounted (hidden on other tabs), so
   // glancing at the records never throws away a half-written visit.
   const [visitMounted, setVisitMounted] = useState(tab === 'visit')
-  // Same for the questions asked: they stay while the doctor checks a source in another tab.
-  const [askMounted, setAskMounted] = useState(tab === 'ask')
   const openTab = (next: Tab) => {
     if (next === 'visit') setVisitMounted(true)
-    if (next === 'ask') setAskMounted(true)
     setParams(next === 'records' ? {} : { tab: next }, { replace: true })
   }
 
@@ -242,6 +238,20 @@ export function PatientChartPage() {
         </div>
       )}
       <ChartHeader profile={profile.data} minutes={minutes} />
+      {/* Asking only reads, so it is offered under emergency access too. */}
+      <Link
+        to={`/doctor/patients/${patientId}/ask`}
+        className="group mb-6 flex items-center gap-3 rounded-2xl border border-line bg-white px-4 py-3.5 shadow-card transition hover:border-brand/40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      >
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+          <MessageCircleQuestion aria-hidden className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-bold text-ink">{t('doctor.chart.askButton')}</span>
+          <span className="block text-xs text-slate">{t('doctor.chart.askButtonHint')}</span>
+        </span>
+        <ChevronRight aria-hidden className="h-5 w-5 shrink-0 text-slate transition group-hover:translate-x-0.5 group-hover:text-brand" />
+      </Link>
       <AiOverviewCard patientId={patientId} />
       <Tabs
         label={t('doctor.chart.tabsLabel')}
@@ -250,18 +260,11 @@ export function PatientChartPage() {
         tabs={[
           { id: 'records', label: t('doctor.chart.tabRecords') },
           { id: 'labs', label: t('doctor.chart.tabLabs') },
-          { id: 'ask', label: t('doctor.chart.tabAsk') },
           { id: 'visit', label: t('doctor.chart.tabNewVisit') },
         ]}
       >
         {tab === 'records' && <ChartRecords patientId={patientId} />}
         {tab === 'labs' && <ChartLabs patientId={patientId} />}
-        {/* Asking only reads, so it works under emergency access too. */}
-        {(askMounted || tab === 'ask') && (
-          <div hidden={tab !== 'ask'}>
-            <AskChart patientId={patientId} onOpenTab={openTab} />
-          </div>
-        )}
         {/* Break-glass is read-only: no visit form, just why and what to do instead. */}
         {readOnly
           ? tab === 'visit' && (

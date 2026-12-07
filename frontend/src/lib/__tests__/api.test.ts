@@ -135,6 +135,18 @@ describe('api client', () => {
     expect(useAuthStore.getState().accessToken).toBe('old-access')
   })
 
+  it('gives up after a time limit with TIMEOUT instead of waiting forever, and keeps the session', async () => {
+    signIn()
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => {
+      expect(init.signal).toBeInstanceOf(AbortSignal)
+      return Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(api.get('/me')).rejects.toMatchObject({ status: 0, code: 'TIMEOUT', message: 'errors.timeout' })
+    expect(useAuthStore.getState().accessToken).toBe('old-access')
+  })
+
   it('keeps the session when the refresh itself cannot reach the server', async () => {
     signIn()
     vi.stubGlobal(

@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -13,8 +14,11 @@ import { Input } from '@/components/ui/Input'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
+import { SlowServerHint } from '@/components/ui/SlowServerHint'
+import { wakeServer } from '@/lib/api'
 
 export function LoginPage() {
+  useEffect(wakeServer, [])
   const { t } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -89,6 +93,7 @@ export function LoginPage() {
         <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending}>
           {mutation.isPending ? t('auth.login.submitting') : t('auth.login.submit')}
         </Button>
+        <SlowServerHint active={mutation.isPending} />
       </form>
     </AuthLayout>
   )

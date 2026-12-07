@@ -239,6 +239,8 @@ model is now told never to answer "no" from silence, only when a source says so 
 "no known allergies"). With that rule all 8 were answered "not in the record", and the 34
 answerable questions still all had a correct source.
 
+**Bangla answers (fixed 2026-12-07):** Gemini often numbers sources in Bangla digits ("[১][২]"); these were not recognised, so correct Bangla answers were turned into "not in the record". Bangla-digit markers are now read, and the model is asked for English digits. A re-run on a day when Gemini's first model was overloaded (3 of 42 questions fell back to search-only) still gave a correct source for every answerable question the AI wrote (32/32) and "not in the record" for every unanswerable one (7/7); "not in the record" now comes as one sentence about the question, in its language.
+
 **Hardening after code review:** the doctor's question is de-identified too (a name or UHID
 typed into it never reaches Gemini); source text and the question are fenced as data, not
 instructions; an uncited line is dropped; at most 300 pieces and 4 PDFs at a time per

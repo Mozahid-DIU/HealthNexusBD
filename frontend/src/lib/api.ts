@@ -26,6 +26,7 @@ export type ApiErrorCode =
   | 'DETAILED_REASON_REQUIRED'
   | 'EMERGENCY_READ_ONLY'
   | 'NETWORK'
+  | 'TIMEOUT'
 
 /** Thrown on any failed request; carries the HTTP status (0 = no response) and code. */
 export class ApiError extends Error {
@@ -51,6 +52,15 @@ interface ErrorBody {
   code?: ApiErrorCode
 }
 
+/**
+ * How long to wait for an answer. The free backend sleeps when idle and can take up to a
+ * minute to wake; AI requests take seconds more. Past this, say so instead of spinning forever.
+ */
+export const REQUEST_TIMEOUT_MS = 90_000
+const UPLOAD_TIMEOUT_MS = 180_000
+
+const isTimeout = (err: unknown) => err instanceof DOMException && (err.name === 'TimeoutError' || err.name === 'AbortError')
+
 async function send(method: Method, path: string, opts: RequestOptions, token: string | null) {
   const headers: Record<string, string> = {}
   if (token) headers.Authorization = `Bearer ${token}`
@@ -63,8 +73,10 @@ async function send(method: Method, path: string, opts: RequestOptions, token: s
   }
 
   try {
-    return await fetch(BASE_URL + path, { method, headers, body })
-  } catch {
+    const signal = AbortSignal.timeout(opts.form ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS)
+    return await fetch(BASE_URL + path, { method, headers, body, signal })
+  } catch (err) {
+    if (isTimeout(err)) throw new ApiError('errors.timeout', 0, 'TIMEOUT')
     throw new ApiError('errors.network', 0, 'NETWORK')
   }
 }
@@ -106,6 +118,7 @@ async function doRefresh(refreshToken: string): Promise<RefreshOutcome> {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ refreshToken }),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     })
   } catch {
     return { kind: 'offline' } // keep the session; the user may just be offline
@@ -224,4 +237,12 @@ export const api = {
 /** Multipart upload (lab report PDF). Same refresh and error handling as `api`. */
 export function uploadFile<T>(path: string, form: FormData): Promise<ApiEnvelope<T>> {
   return request<T>('POST', path, { form })
+}
+
+/**
+ * Start waking the free backend as soon as a sign-in or sign-up page opens, so it is up by
+ * the time the form is sent. Fire and forget: errors are ignored.
+ */
+export function wakeServer(): void {
+  void fetch(BASE_URL + '/health', { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }).catch(() => undefined)
 }

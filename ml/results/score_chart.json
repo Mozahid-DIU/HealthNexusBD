@@ -4,9 +4,9 @@
  "unanswerable": 8,
  "hit@5_words_%": 76.5,
  "hit@5_hybrid_%": 100,
- "answered_with_correct_source_%": 100,
- "honest_not_found_%": 100,
- "answered_by_ai_%": 100,
- "citation_markers": 43,
- "median_answer_ms": 998
+ "answered_with_correct_source_%": 94.1,
+ "honest_not_found_%": 87.5,
+ "answered_by_ai_%": 92.9,
+ "citation_markers": 40,
+ "median_answer_ms": 7940
 }

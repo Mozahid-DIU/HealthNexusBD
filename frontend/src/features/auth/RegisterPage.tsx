@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/Input'
 import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
+import { wakeServer } from '@/lib/api'
 
 type RegRole = Exclude<Role, 'admin'>
 /** Doctors and labs use one form; patients have their own steps (PatientRegistration). */
@@ -186,6 +187,7 @@ function RegisterForm({ role }: { role: FormRole }) {
 }
 
 export function RegisterPage() {
+  useEffect(wakeServer, [])
   const { t } = useTranslation()
   const [role, setRole] = useState<RegRole>('patient')
 
