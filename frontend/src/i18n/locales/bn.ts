@@ -6,6 +6,7 @@ import type { CoreMessages } from './en'
  */
 export const bn: CoreMessages = {
   common: {
+    appTagline: 'আপনার স্বাস্থ্য রেকর্ড, আপনার হাতে',
     slowServer: 'সার্ভার চালু হচ্ছে… কিছুক্ষণ ব্যবহার না হলে প্রথমবার এক মিনিট পর্যন্ত লাগতে পারে। অনুগ্রহ করে অপেক্ষা করুন।',
     appName: 'HealthNexus BD',
     home: 'হোম',

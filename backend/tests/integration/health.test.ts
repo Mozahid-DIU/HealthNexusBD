@@ -32,3 +32,14 @@ describe('behind a proxy (Render)', () => {
     }
   })
 })
+
+describe('CORS', () => {
+  it('lets the website and the patient Android app call the API, and no one else', async () => {
+    const app = createApp()
+    const origin = async (o: string) =>
+      (await request(app).get('/api/health').set('Origin', o)).headers['access-control-allow-origin']
+    expect(await origin('http://localhost:5173')).toBe('http://localhost:5173')
+    expect(await origin('https://localhost')).toBe('https://localhost')
+    expect(await origin('https://evil.example')).toBeUndefined()
+  })
+})

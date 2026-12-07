@@ -15,6 +15,9 @@ import { patientRouter } from './modules/patient/patient.routes.ts'
 import { labRouter } from './modules/lab/lab.routes.ts'
 import { assistantRouter } from './modules/assistant/assistant.routes.ts'
 
+/** Origins of the patient Android app (Capacitor serves the app's pages from these). */
+export const APP_ORIGINS = ['https://localhost', 'capacitor://localhost']
+
 export function createApp() {
   const app = express()
 
@@ -22,7 +25,10 @@ export function createApp() {
   app.disable('x-powered-by')
   app.set('trust proxy', env.TRUST_PROXY)
   app.use(helmet())
-  app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }))
+  // The website's origin(s) from CORS_ORIGIN (comma-separated), plus the patient Android
+  // app, whose pages are served from https://localhost inside the app (Capacitor).
+  const origins = [...env.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean), ...APP_ORIGINS]
+  app.use(cors({ origin: origins, credentials: true }))
   app.use(express.json({ limit: '1mb' }))
   app.use(express.urlencoded({ extended: true }))
   app.use(pinoHttp({ logger }))

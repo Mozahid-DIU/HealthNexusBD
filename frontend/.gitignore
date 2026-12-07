@@ -15,3 +15,6 @@ dist-ssr
 *.tsbuildinfo
 
 .vercel
+
+# Capacitor Android project (generated in CI)
+android/

@@ -1,0 +1,77 @@
+# Builds the patient Android app (APK) on every push to main that changes the frontend,
+# and publishes it at a fixed link: Releases → "app-latest" → HealthNexusBD.apk.
+# The app is the same React frontend in app mode (VITE_APP=android), packaged with
+# Capacitor; the android/ project is generated here, so it never goes stale in git.
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/android-app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the APK as a release asset
+
+concurrency:
+  group: android-app
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install
+        run: npm ci
+
+      - name: Build the web app in app mode
+        run: npm run build:app
+        env:
+          VITE_APP: android
+          VITE_API_URL: https://healthnexus-bd-api.onrender.com/api
+
+      - name: Create the Android project with our icon and splash
+        run: |
+          npx cap add android
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b5cad' --splashBackgroundColor '#0f1b2d'
+          npx cap sync android
+
+      - name: Build the APK
+        working-directory: frontend/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../HealthNexusBD.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HealthNexusBD-apk
+          path: frontend/HealthNexusBD.apk
+
+      - name: Publish at the fixed download link
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-latest
+          name: HealthNexus BD — Android app (latest)
+          body: |
+            Patient app for Android, built from commit ${{ github.sha }}.
+            Download HealthNexusBD.apk below, open it on the phone and allow installing from this source.
+          files: frontend/HealthNexusBD.apk
+          make_latest: true

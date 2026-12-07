@@ -4,6 +4,7 @@
  */
 export const en = {
   common: {
+    appTagline: 'Your health record, in your hands',
     slowServer: 'Starting the server… After a quiet spell the first request can take up to a minute. Please wait.',
     appName: 'HealthNexus BD',
     home: 'Home',

@@ -1,3 +1,4 @@
+import { Navigate } from 'react-router-dom'
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router-dom'
 import type { Role } from '@/types/api'
@@ -6,6 +7,7 @@ import { NotFoundPage, RouteError } from './ErrorPages'
 import { RootLayout, RouteLoading } from './RootLayout'
 import { ROLE_HOME } from './navigation'
 import { loadArea } from '@/i18n'
+import { IS_APP } from '@/lib/platform'
 
 /**
  * Code-split routes: the landing page never downloads form, validation or dashboard
@@ -82,7 +84,9 @@ const DOCTOR_PAGES: RouteObject[] = [
 
 /** Patient pages, relative to /patient. */
 const PATIENT_PAGES: RouteObject[] = [
-  { index: true, lazy: patientPage(() => import('@/features/patient/PatientHome'), 'PatientHome') },
+  IS_APP
+    ? { index: true, lazy: patientPage(() => import('@/features/patient/PatientAppHome'), 'PatientAppHome') }
+    : { index: true, lazy: patientPage(() => import('@/features/patient/PatientHome'), 'PatientHome') },
   { path: 'records', lazy: patientPage(() => import('@/features/patient/RecordsPage'), 'RecordsPage') },
   { path: 'records/:recordId', lazy: patientPage(() => import('@/features/patient/RecordDetailPage'), 'RecordDetailPage') },
   { path: 'lab-reports', lazy: patientPage(() => import('@/features/patient/LabReportsPage'), 'LabReportsPage') },
@@ -108,7 +112,8 @@ export const routes: RouteObject[] = [
     // Shown only on a first visit straight to a code-split page, while its chunk loads.
     hydrateFallbackElement: <RouteLoading />,
     children: [
-      { path: '/', lazy: landingPage },
+      // The app has no landing page: it opens on sign-in (or the user's home).
+      IS_APP ? { path: '/', element: <Navigate to="/app" replace /> } : { path: '/', lazy: landingPage },
       {
         element: <GuestOnly />,
         children: [
