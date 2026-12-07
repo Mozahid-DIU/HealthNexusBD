@@ -10,6 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { doctorApi, doctorKeys } from './api'
 import { ConsentedPatientList } from './ConsentedPatientList'
 import { PatientSearchForm } from '@/features/clinical/PatientSearchForm'
+import { FaceSearch } from '@/features/face/FaceSearch'
 
 const HOME_LIMIT = 4
 
@@ -26,6 +27,10 @@ export function DoctorHome() {
 
       <Card padding="lg" className="mb-6 bg-linear-to-br from-white to-brand/4">
         <PatientSearchForm autoFocus onSearch={(q) => navigate(`/doctor/find?q=${encodeURIComponent(q)}`)} />
+        {/* v2: a patient who cannot say who they are, found by face. */}
+        <div className="mt-4">
+          <FaceSearch onFound={(uhid) => navigate(`/doctor/find?q=${encodeURIComponent(uhid)}`)} />
+        </div>
       </Card>
 
       <Card as="section" aria-labelledby="active-patients">

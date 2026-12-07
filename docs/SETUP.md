@@ -106,6 +106,7 @@ Push to `main` and both halves update themselves:
 |---|---|---|
 | Backend | Render, service `healthnexus-bd-api` (root `backend`) | Rebuilds only when something under `backend/` changed. Build: `npm ci && npx prisma generate && npx prisma migrate deploy`, so new migrations reach the database before the new code starts. Start: `npm start`. |
 | Frontend | Vercel, project `healthnexus-bd` (root `frontend`) | Rebuilds on every push to `main`; other branches get preview URLs. `VITE_API_URL` is set in the Vercel project. |
+| Patient Android app | GitHub Actions → Releases `app-latest` | The app shows the live website, so installed apps update on every Vercel deploy; a new APK is only needed when the app shell itself changes (icon, permissions). |
 | Prescription model | Modal, app `healthnexus-med` | Not tied to git: redeploy with `python -m modal deploy ml/serve/modal_app.py` only when the model or server changes. |
 
 Check a deploy: Render → service → Events; Vercel → project → Deployments. If a Render build

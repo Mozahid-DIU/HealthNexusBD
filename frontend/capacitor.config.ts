@@ -1,8 +1,8 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 /**
- * The patient Android app: the same React app, built with VITE_APP=android (no landing
- * page, a tile home for patients) and packaged with Capacitor. The android/ project is
+ * The patient Android app: Capacitor around the live website, which turns to app mode
+ * inside it (no landing page, a tile home for patients). The android/ project is
  * generated in CI (.github/workflows/android-app.yml), not kept in git.
  */
 const config: CapacitorConfig = {
@@ -10,6 +10,9 @@ const config: CapacitorConfig = {
   appName: 'HealthNexus BD',
   webDir: 'dist',
   backgroundColor: '#0f1b2d',
+  // The app shows the live website, so every deploy reaches installed apps at once:
+  // no new APK needed. offline.html (bundled) is shown when there is no connection.
+  server: { url: 'https://healthnexus-bd.vercel.app', errorPath: 'offline.html' },
   android: { allowMixedContent: false },
 }
 
