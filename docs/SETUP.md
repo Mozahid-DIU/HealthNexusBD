@@ -98,6 +98,19 @@ See [SEED.md](./SEED.md). Shared demo password: `Demo@1234`.
   - `tests/integration/`: real HTTP requests through the Express app (auth, consent/OTP, RBAC matrix, doctor, patient, lab reports, admin, audit-log immutability)
   - `tests/helpers/`: DB reset, user factories, fake storage
 
+## 8. Deploy (automatic on push)
+
+Push to `main` and both halves update themselves:
+
+| Part | Host | What happens on a push to `main` |
+|---|---|---|
+| Backend | Render, service `healthnexus-bd-api` (root `backend`) | Rebuilds only when something under `backend/` changed. Build: `npm ci && npx prisma generate && npx prisma migrate deploy`, so new migrations reach the database before the new code starts. Start: `npm start`. |
+| Frontend | Vercel, project `healthnexus-bd` (root `frontend`) | Rebuilds on every push to `main`; other branches get preview URLs. `VITE_API_URL` is set in the Vercel project. |
+| Prescription model | Modal, app `healthnexus-med` | Not tied to git: redeploy with `python -m modal deploy ml/serve/modal_app.py` only when the model or server changes. |
+
+Check a deploy: Render → service → Events; Vercel → project → Deployments. If a Render build
+fails (for example a migration error), the previous version stays live.
+
 ## Troubleshooting
 
 - **Migrate fails** → check `DATABASE_URL` and `sslmode=require`.
