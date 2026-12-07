@@ -5,6 +5,8 @@ export interface PatientProfileDetail {
   uhid: string
   /** Optional since v2: many patients register without one. */
   nid: string | null
+  /** v2 emergency face ID is on. */
+  faceEnrolled?: boolean
   fullName: string
   email: string | null
   phone: string

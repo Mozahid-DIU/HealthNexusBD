@@ -58,6 +58,9 @@ jobs:
           npx cap add android
           npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b5cad' --splashBackgroundColor '#0f1b2d'
           npx cap sync android
+          # Emergency face ID uses the camera inside the app.
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
 
       - name: Build the APK
         working-directory: frontend/android

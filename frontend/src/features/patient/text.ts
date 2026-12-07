@@ -100,6 +100,9 @@ const AUDIT_TEXT: Record<string, TranslationKey> = {
   'revoke:session': 'patient.audit.accessRevoked',
   'revoke:consent_request': 'patient.audit.requestDenied',
   'emergency:break_glass': 'patient.audit.brokeGlass',
+  'emergency:face_search': 'patient.audit.foundByFace',
+  'update:face_enrolled': 'patient.audit.faceOn',
+  'update:face_removed': 'patient.audit.faceOff',
   'emergency:nominee_request': 'patient.audit.askedNominees',
   'update:emergency_reviewed': 'patient.audit.adminReviewed',
 }

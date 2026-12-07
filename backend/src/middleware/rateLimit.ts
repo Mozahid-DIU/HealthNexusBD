@@ -86,6 +86,17 @@ export const chartAskLimiter = rateLimit({
   handler: (_req, res) => sendError(res, 'Too many questions. Please wait a few minutes.', 429),
 })
 
+/** Emergency face search: a few per hour per doctor, so faces cannot be used to look people up at will. */
+export const faceSearchLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  max: 10,
+  keyGenerator: (req) => `face-search:${req.user?.id ?? 'anonymous'}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTests,
+  handler: (_req, res) => sendError(res, 'Too many face searches. Please wait before trying again.', 429),
+})
+
 /** General limiter for the rest of the API. */
 export const apiLimiter = rateLimit({
   windowMs: 60 * 1000,

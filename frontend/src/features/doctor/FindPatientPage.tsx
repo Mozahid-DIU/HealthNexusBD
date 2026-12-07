@@ -21,6 +21,7 @@ import { formatCountdown } from './helpers'
 import { PatientSearchForm } from '@/features/clinical/PatientSearchForm'
 import { useUhidInUrl } from '@/features/clinical/useUhidInUrl'
 import { EmergencyAccess } from './EmergencyAccess'
+import { FaceSearch } from '@/features/face/FaceSearch'
 import type { BreakGlassResult, PendingCode, SearchResult } from './types'
 
 const STEPS = ['doctor.find.stepFind', 'doctor.find.stepCode', 'doctor.find.stepChart'] as const
@@ -287,6 +288,16 @@ export function FindPatientPage() {
                 setParams({ q: value })
               }}
             />
+            {/* v2: an unconscious or unaccompanied patient, found by face, then the usual emergency options. */}
+            {!q && (
+              <FaceSearch
+                onFound={(uhid) => {
+                  send.reset()
+                  setReason('')
+                  setParams({ q: uhid })
+                }}
+              />
+            )}
 
             {query && search.isPending && <LoadingBlock lines={3} />}
             {notFound && (

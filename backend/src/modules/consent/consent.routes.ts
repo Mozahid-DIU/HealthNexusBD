@@ -1,7 +1,8 @@
 import { Router } from 'express'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
-import { authLimiter } from '../../middleware/rateLimit.ts'
+import { authLimiter, faceSearchLimiter } from '../../middleware/rateLimit.ts'
+import { faceSchema, faceSearchController } from '../face/face.ts'
 import { validate } from '../../middleware/validate.ts'
 import {
   breakGlassSchema,
@@ -50,6 +51,15 @@ consentRouter.post(
   requireRole('doctor'),
   validate(emergencyRequestSchema),
   emergencyNomineeController,
+)
+// v2: find an unconscious patient by face, then use nominee or break-glass as usual.
+consentRouter.post(
+  '/emergency/face-search',
+  authenticate,
+  requireRole('doctor'),
+  faceSearchLimiter,
+  validate(faceSchema),
+  faceSearchController,
 )
 consentRouter.post(
   '/emergency/break-glass',

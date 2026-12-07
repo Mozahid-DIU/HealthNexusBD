@@ -47,6 +47,7 @@ export const doctorApi = {
     api.post<NomineeCodeRequest>('/consent/emergency/nominee', body),
   /** Emergency: read-only access at once, reviewed by an admin. */
   breakGlass: (body: { uhid: string; reason: string }) => api.post<BreakGlassResult>('/consent/emergency/break-glass', body),
+  faceSearch: (descriptor: number[]) => api.post<{ uhid: string }>('/consent/emergency/face-search', { descriptor }),
 
   patients: () => api.get<ConsentedPatient[]>('/doctor/patients'),
   profile: (patientId: string) => api.get<ClinicalProfile>(`/doctor/patients/${id(patientId)}`),

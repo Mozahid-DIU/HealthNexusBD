@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { enrollFaceController, faceSchema, removeFaceController } from '../face/face.ts'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
@@ -41,6 +42,9 @@ patientRouter.patch('/profile', validate(updateProfileSchema), updateProfileCont
 // An account made without an NID can add it once (it is stored encrypted).
 // Rate-limited: a "taken" answer tells whether an NID is registered.
 patientRouter.post('/profile/nid', authLimiter, validate(addNidSchema), addNidController)
+// v2 emergency face ID: the patient turns it on (a descriptor, never a photo) or off.
+patientRouter.put('/face', authLimiter, validate(faceSchema), enrollFaceController)
+patientRouter.delete('/face', removeFaceController)
 
 // Emergency nominees (v2): each one confirms their phone with an SMS code.
 patientRouter.get('/nominees', listNomineesController)

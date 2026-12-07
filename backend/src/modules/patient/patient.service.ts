@@ -25,6 +25,7 @@ export async function getProfile(userId: string) {
     id: p.id,
     uhid: p.uhid,
     nid: readNid(p.nidEncrypted),
+    faceEnrolled: Boolean(p.faceEncrypted),
     fullName: p.fullName,
     email: p.user.email,
     phone: p.user.phone,
