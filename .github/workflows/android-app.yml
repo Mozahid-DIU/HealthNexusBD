@@ -39,8 +39,10 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      # Android SDK with licences accepted, so Gradle can fetch the platform it needs (API 37).
-      - uses: android-actions/setup-android@v3
+      # The runner already has the Android SDK. Accept its licences without a prompt, so
+      # Gradle can fetch the platform it needs (API 37) on its own.
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Install
         run: npm ci
