@@ -635,6 +635,15 @@ describe('doctor pages in Bangla', () => {
 })
 
 describe('emergency access', () => {
+  it('after a face match, offers only the emergency options, already open', async () => {
+    backend()
+    renderRoutes(routes, `/doctor/find?q=${SEARCH.uhid}&via=face`)
+
+    expect(await screen.findByText('Found by face: emergency')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send consent code' })).not.toBeInTheDocument()
+    expect(screen.getByText('Break-glass: open now')).toBeInTheDocument()
+  })
+
   const REASON = 'Unconscious after a road accident, need allergy history'
   const LONG = 'Third emergency today: bus crash casualties arriving, patient unconscious and bleeding heavily now'
   // Built when each test runs: times fixed at file load would drift as the suite runs.

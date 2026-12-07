@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { Check, FlaskConical, KeyRound, ShieldCheck, UserRound } from 'lucide-react'
+import { Check, FlaskConical, KeyRound, ShieldCheck, UserRound, ScanFace } from 'lucide-react'
 import { PageHeader } from '@/components/layout/dashboard/PageHeader'
 import { Button } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
@@ -188,6 +188,8 @@ export function FindPatientPage() {
   const queryClient = useQueryClient()
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
+  // Found by face: the patient cannot share a code, so only the emergency options are offered.
+  const viaFace = params.get('via') === 'face'
   const query = parseIdentifier(q)
   const [reason, setReason] = useState('')
   const [request, setRequest] = useState<PendingCode | null>(null)
@@ -294,7 +296,7 @@ export function FindPatientPage() {
                 onFound={(uhid) => {
                   send.reset()
                   setReason('')
-                  setParams({ q: uhid })
+                  setParams({ q: uhid, via: 'face' })
                 }}
               />
             )}
@@ -309,6 +311,18 @@ export function FindPatientPage() {
 
             {patient && (
               <section aria-label={patient.fullName} className="space-y-5 rounded-2xl border border-line p-5">
+                {viaFace && (
+                  <div role="status" className="flex flex-wrap items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                    <ScanFace aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="font-bold text-red-800">{t('face.foundTitle')}</p>
+                      <p className="text-red-900/80">{t('face.foundBody')}</p>
+                    </div>
+                    <Button variant="ghost" size="sm" onClick={startOver}>
+                      {t('doctor.find.newSearch')}
+                    </Button>
+                  </div>
+                )}
                 <PatientCard patient={patient} />
                 {patient.hasActiveConsent ? (
                   <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-emerald-50 px-4 py-3">
@@ -336,6 +350,7 @@ export function FindPatientPage() {
                         </Link>
                       </div>
                     )}
+                    {!viaFace && (
                     <form
                       noValidate
                       onSubmit={(e) => {
@@ -362,6 +377,7 @@ export function FindPatientPage() {
                         </Button>
                       </div>
                     </form>
+                    )}
                   </>
                 )}
                 {!patient.hasActiveConsent && patient.accessKind !== 'emergency' && (
@@ -373,6 +389,7 @@ export function FindPatientPage() {
                       setRequest(sent)
                     }}
                     onOpened={onBreakGlass}
+                    startOpen={viaFace}
                   />
                 )}
               </section>

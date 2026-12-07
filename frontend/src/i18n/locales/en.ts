@@ -91,6 +91,8 @@ export const en = {
     searchHint: 'Find their record by face (emergency, audited)',
     searchBody: 'Photograph the patient\'s face. If one patient clearly matches, the emergency options open for them. Every search is audited and the patient will see it.',
     findPatient: 'Find patient',
+    foundTitle: 'Found by face: emergency',
+    foundBody: 'This patient cannot share a consent code. Use the emergency options below: a code to their nominee, or read-only break-glass access with a reason.',
     noMatch: 'No patient clearly matches this face. They may not have turned on face ID. Try another photo in better light, or search by phone or UHID.',
   },
   errors: {

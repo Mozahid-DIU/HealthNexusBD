@@ -29,7 +29,7 @@ export function DoctorHome() {
         <PatientSearchForm autoFocus onSearch={(q) => navigate(`/doctor/find?q=${encodeURIComponent(q)}`)} />
         {/* v2: a patient who cannot say who they are, found by face. */}
         <div className="mt-4">
-          <FaceSearch onFound={(uhid) => navigate(`/doctor/find?q=${encodeURIComponent(uhid)}`)} />
+          <FaceSearch onFound={(uhid) => navigate(`/doctor/find?q=${encodeURIComponent(uhid)}&via=face`)} />
         </div>
       </Card>
 

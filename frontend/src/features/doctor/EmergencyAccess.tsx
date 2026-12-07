@@ -24,6 +24,8 @@ interface EmergencyAccessProps {
   patient: SearchResult
   onNomineeCode: (request: NomineeCodeRequest, reason: string) => void
   onOpened: (result: BreakGlassResult) => void
+  /** Opened already, e.g. when the patient was found by face and cannot share a code. */
+  startOpen?: boolean
 }
 
 /**
@@ -31,10 +33,10 @@ interface EmergencyAccessProps {
  * the patient's confirmed nominees (normal access), or break-glass (read-only, at once).
  * Neither is ever refused; both are told to the patient and recorded for review.
  */
-export function EmergencyAccess({ patient, onNomineeCode, onOpened }: EmergencyAccessProps) {
+export function EmergencyAccess({ patient, onNomineeCode, onOpened, startOpen = false }: EmergencyAccessProps) {
   const { t } = useTranslation()
   const lang = useLanguage()
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
   // Past today's allowance the server asks for more detail; from then on, so do we.
