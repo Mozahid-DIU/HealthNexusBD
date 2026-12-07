@@ -97,6 +97,29 @@ describe('POST /api/assistant/chat', () => {
     expect(body.systemInstruction.parts[0].text).toMatch(/Never diagnose/)
   })
 
+  it('knows the medicines the patient’s doctors prescribed recently, as written, and must not change them', async () => {
+    const doctor = await createDoctor()
+    const recent = await prisma.medicalRecord.create({ data: { patientId: patient.patient.id, doctorId: doctor.doctor.id, diagnosis: 'Gastritis', contentEncrypted: 'n/a' } })
+    await prisma.prescription.create({
+      data: { recordId: recent.id, medications: [{ name: 'Seclo', generic: 'Omeprazole', dose: '20 mg', frequency: '1+0+1 ac', duration: '14 days' }] },
+    })
+    const old = await prisma.medicalRecord.create({ data: { patientId: patient.patient.id, doctorId: doctor.doctor.id, diagnosis: 'Old cough', contentEncrypted: 'n/a' } })
+    await prisma.prescription.create({
+      data: { recordId: old.id, medications: [{ name: 'Tusca', dose: '2 tsf' }], createdAt: new Date(Date.now() - 120 * 24 * 60 * 60 * 1000) },
+    })
+    const fetchMock = gemini('Seclo reduces stomach acid. Take it as your doctor wrote.')
+
+    await ask(question('What is my medicine for?'))
+
+    const body = sentBody(fetchMock)
+    const prompt = JSON.stringify(body.contents)
+    expect(prompt).toContain('Seclo (Omeprazole), 20 mg, 1+0+1 ac, 14 days')
+    expect(prompt).toContain('for Gastritis')
+    expect(prompt).not.toContain('Tusca') // older than 90 days
+    expect(body.systemInstruction.parts[0].text).toMatch(/Never suggest a new medicine/)
+    expect(body.systemInstruction.parts[0].text).toMatch(/contact their doctor/)
+  })
+
   it('keeps the conversation, ending with the patient’s latest question', async () => {
     const fetchMock = gemini('It helps control sugar.')
 

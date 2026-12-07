@@ -9,6 +9,13 @@ import '@/styles/global.css'
 import { IS_APP } from '@/lib/platform'
 import { AppSplash } from '@/features/app/AppSplash'
 
+// Installable website (PWA). The Android app ships its files inside the APK, so it needs none.
+if (!IS_APP && import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>

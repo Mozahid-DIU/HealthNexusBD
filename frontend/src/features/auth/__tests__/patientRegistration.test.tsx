@@ -83,14 +83,14 @@ describe('patient registration', () => {
     await reachDetailsStep()
 
     await userEvent.type(screen.getByLabelText('Full name'), 'Nasima Khatun')
-    await userEvent.type(screen.getByLabelText('NID or birth registration no. (optional)'), '12345')
+    await userEvent.type(screen.getByLabelText('Unique ID or birth registration no. (optional)'), '12345')
     await userEvent.type(screen.getByLabelText('Password'), 'Secret@123')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    expect(await screen.findByText('NID must be 10–17 digits')).toBeInTheDocument()
+    expect(await screen.findByText('Unique ID must be 10–17 digits')).toBeInTheDocument()
     expect(calls.some((c) => c.path === '/auth/register')).toBe(false)
 
-    await userEvent.clear(screen.getByLabelText('NID or birth registration no. (optional)'))
-    await userEvent.type(screen.getByLabelText('NID or birth registration no. (optional)'), '1985123456789')
+    await userEvent.clear(screen.getByLabelText('Unique ID or birth registration no. (optional)'))
+    await userEvent.type(screen.getByLabelText('Unique ID or birth registration no. (optional)'), '1985123456789')
     await userEvent.type(screen.getByLabelText('Email (optional)'), 'nasima@example.com')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
 

@@ -351,6 +351,6 @@ describe('Gemini model list', () => {
 
   it('starts with the fastest free-tier model by default', async () => {
     const { DEFAULT_GEMINI_MODELS } = await import('../../src/services/gemini.ts')
-    expect(DEFAULT_GEMINI_MODELS[0]).toBe('gemini-3.1-flash-lite')
+    expect(DEFAULT_GEMINI_MODELS[0]).toBe('gemini-3.5-flash-lite')
   })
 })

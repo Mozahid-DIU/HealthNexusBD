@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useMemo, useState, type ReactNo
 import type { ChatAttachment } from '../types'
 import { useAssistantChat } from './useAssistantChat'
 
-const consentKey = (userId: string) => `healthnexus-assistant-consent:${userId}`
+// v2: the assistant now also reads the medicines your doctors prescribed, so everyone agrees again.
+const consentKey = (userId: string) => `healthnexus-assistant-consent:v2:${userId}`
 
 /** Remembered per account on this device (a convenience; the server also requires it). */
 function readConsent(userId: string): boolean {

@@ -482,22 +482,22 @@ describe('profile without NID or email (v2)', () => {
     })
     renderRoutes(routes, '/patient/profile')
 
-    expect(await screen.findByRole('heading', { name: 'Add your NID' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Add your Unique ID' })).toBeInTheDocument()
     expect(screen.getByText('Not set')).toBeInTheDocument()
     expect(screen.getByText('Not verified')).toBeInTheDocument()
 
-    await userEvent.type(screen.getByLabelText('NID or birth registration no.'), '12345')
-    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
-    expect(await screen.findByText('NID must be 10–17 digits')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Unique ID or birth registration no.'), '12345')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Unique ID' }))
+    expect(await screen.findByText('Unique ID must be 10–17 digits')).toBeInTheDocument()
     expect(calls.some((c) => c.path === '/patient/profile/nid')).toBe(false)
 
-    await userEvent.clear(screen.getByLabelText('NID or birth registration no.'))
-    await userEvent.type(screen.getByLabelText('NID or birth registration no.'), '1985123456789')
-    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
+    await userEvent.clear(screen.getByLabelText('Unique ID or birth registration no.'))
+    await userEvent.type(screen.getByLabelText('Unique ID or birth registration no.'), '1985123456789')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Unique ID' }))
 
-    expect(await screen.findByText('NID saved')).toBeInTheDocument()
+    expect(await screen.findByText('Unique ID saved')).toBeInTheDocument()
     expect(await screen.findByText('1985123456789')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Add your NID' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add your Unique ID' })).not.toBeInTheDocument()
   })
 
   it('explains an NID that another account already uses', async () => {
@@ -510,10 +510,10 @@ describe('profile without NID or email (v2)', () => {
     })
     renderRoutes(routes, '/patient/profile')
 
-    await userEvent.type(await screen.findByLabelText('NID or birth registration no.'), '1985123456789')
-    await userEvent.click(screen.getByRole('button', { name: 'Save NID' }))
+    await userEvent.type(await screen.findByLabelText('Unique ID or birth registration no.'), '1985123456789')
+    await userEvent.click(screen.getByRole('button', { name: 'Save Unique ID' }))
 
-    expect(await screen.findByText('An account with this NID already exists.')).toBeInTheDocument()
+    expect(await screen.findByText('An account with this Unique ID already exists.')).toBeInTheDocument()
   })
 
   it('shows a verified badge and no NID form when both are set', async () => {
@@ -521,7 +521,7 @@ describe('profile without NID or email (v2)', () => {
     renderRoutes(routes, '/patient/profile')
 
     expect(await screen.findByText('Verified')).toBeInTheDocument()
-    expect(screen.queryByRole('heading', { name: 'Add your NID' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Add your Unique ID' })).not.toBeInTheDocument()
   })
 })
 

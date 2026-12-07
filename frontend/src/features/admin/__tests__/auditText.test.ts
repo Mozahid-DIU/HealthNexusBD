@@ -24,7 +24,7 @@ describe('describeAudit', () => {
     ['update', 'doctor_approved:d1', 'Approved a doctor'],
     ['update', 'user_suspended:u1', 'Suspended an account'],
     ['update', 'phone_verified:u1', 'Confirmed their phone number'],
-    ['update', 'nid_added:p1', 'Added their NID to the profile'],
+    ['update', 'nid_added:p1', 'Added their Unique ID to the profile'],
     ['login', null, 'Signed in'],
   ] as const)('%s %s → %s', (action, resource, text) => {
     expect(describeAudit(row(action, resource), t).text).toBe(text)

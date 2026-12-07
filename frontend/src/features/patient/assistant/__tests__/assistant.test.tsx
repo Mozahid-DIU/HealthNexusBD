@@ -49,7 +49,7 @@ function backend(chat: Parameters<typeof mockApi>[0][string] = reply('Hello!')) 
 }
 
 const chatCalls = (calls: Call[]) => calls.filter((c) => c.path === '/assistant/chat')
-const consentGiven = () => localStorage.setItem('healthnexus-assistant-consent:u-p', 'yes')
+const consentGiven = () => localStorage.setItem('healthnexus-assistant-consent:v2:u-p', 'yes')
 
 beforeEach(() => {
   vi.unstubAllGlobals()
@@ -78,6 +78,15 @@ describe('Health Assistant', () => {
     unmount()
     renderRoutes(routes, '/patient/assistant')
     expect(await screen.findByLabelText('Your question')).toBeInTheDocument()
+  })
+
+  it('asks again when the terms changed: an agreement to the old terms no longer counts', async () => {
+    localStorage.setItem('healthnexus-assistant-consent:u-p', 'yes')
+    backend()
+    renderRoutes(routes, '/patient/assistant')
+
+    expect(await screen.findByText(/the medicines your doctors prescribed in the last 90 days/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Start chatting' })).toBeDisabled()
   })
 
   it('sends a question with Enter and shows the formatted answer', async () => {

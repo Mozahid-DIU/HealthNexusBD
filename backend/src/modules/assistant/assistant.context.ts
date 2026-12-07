@@ -21,6 +21,8 @@ export interface PatientFacts {
   gender: string | null
   allergies: string[]
   chronic: string[]
+  /** Medicines the patient's doctors prescribed in the last MEDICINE_DAYS, newest first. */
+  medicines: string[]
 }
 
 export interface Attachment {
@@ -44,6 +46,33 @@ function ageOn(dob: Date | null, now = new Date()): number | null {
   return age
 }
 
+/** Prescriptions this recent are what the patient may be taking now. */
+const MEDICINE_DAYS = 90
+const MAX_MEDICINES = 15
+
+/** "Napa (Paracetamol), 500 mg, 1+1+1 pc, 5 days; prescribed 2026-12-01 for Fever", newest first, one per medicine. */
+async function currentMedicines(patientId: string): Promise<string[]> {
+  const since = new Date(Date.now() - MEDICINE_DAYS * 24 * 60 * 60 * 1000)
+  const prescriptions = await prisma.prescription.findMany({
+    where: { createdAt: { gte: since }, record: { patientId } },
+    orderBy: { createdAt: 'desc' },
+    take: 20,
+    select: { medications: true, createdAt: true, record: { select: { diagnosis: true } } },
+  })
+  const seen = new Set<string>()
+  const lines: string[] = []
+  for (const p of prescriptions) {
+    for (const m of Array.isArray(p.medications) ? p.medications : []) {
+      const line = medicineLine(m)
+      const name = line?.split(/[ ,(]/)[0].toLowerCase()
+      if (!line || !name || seen.has(name)) continue
+      seen.add(name)
+      lines.push(`${line}; prescribed ${day(p.createdAt)}${p.record.diagnosis ? ` for ${p.record.diagnosis}` : ''}`)
+    }
+  }
+  return lines.slice(0, MAX_MEDICINES)
+}
+
 export async function patientFacts(userId: string): Promise<PatientFacts> {
   const p = await prisma.patient.findUnique({
     where: { userId },
@@ -57,23 +86,27 @@ export async function patientFacts(userId: string): Promise<PatientFacts> {
     gender: p.gender,
     allergies: list(p.allergies),
     chronic: list(p.chronicDiseases),
+    medicines: await currentMedicines(p.id),
   }
 }
 
-/** The always-on background: age, sex, allergies and long-term conditions. */
+/** The always-on background: age, sex, allergies, long-term conditions and current medicines. */
 export function profileContext(facts: PatientFacts): string {
   return [
     `Age: ${facts.age ?? 'unknown'}; sex: ${facts.gender ?? 'unknown'}`,
     `Known allergies: ${facts.allergies.join(', ') || 'none recorded'}`,
     `Long-term conditions: ${facts.chronic.join(', ') || 'none recorded'}`,
+    `Medicines prescribed by the patient's doctors in the last ${MEDICINE_DAYS} days (as the doctor wrote them):`,
+    ...(facts.medicines.length ? facts.medicines.map((m) => `- ${m}`) : ['- none recorded']),
   ].join('\n')
 }
 
 function medicineLine(m: unknown): string | null {
   if (!m || typeof m !== 'object') return null
-  const { name, dose, frequency, duration } = m as Record<string, unknown>
-  if (typeof name !== 'string') return null
-  return [name, dose, frequency, duration].filter((v) => typeof v === 'string' && v).join(', ')
+  const { name, generic, dose, frequency, duration } = m as Record<string, unknown>
+  if (typeof name !== 'string' || !name.trim()) return null
+  const label = typeof generic === 'string' && generic.trim() ? `${name} (${generic})` : name
+  return [label, dose, frequency, duration].filter((v) => typeof v === 'string' && v).join(', ')
 }
 
 async function recordAttachment(facts: PatientFacts, id: string): Promise<Attachment> {

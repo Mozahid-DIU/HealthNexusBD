@@ -10,10 +10,12 @@ import { logger } from '../utils/logger.ts'
 /**
  * Tried in order until one answers. The free tier's speed changes from day to day, so the
  * list can be replaced without a code change: GEMINI_MODELS="model-a,model-b" in the env.
- * Default: 3.1 Flash-Lite (about 3–4 s with good Bangla), then the "…-latest" aliases,
- * which track Google's current models so they don't 404 as versions retire.
+ * Default (measured 2026-12-07 on the free key): 3.5 Flash-Lite first, newer than 3.1 and
+ * answering in 1–2 s with good Bangla; then the newest models, 3.8 Flash and 4 Hydrogen,
+ * which were often busy (503/429) or slower than our 12 s limit on the free tier, so they
+ * are fallbacks rather than first; then the "-latest" alias, which never 404s.
  */
-export const DEFAULT_GEMINI_MODELS = ['gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-flash-latest']
+export const DEFAULT_GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-hydrogen', 'gemini-flash-lite-latest']
 export const GEMINI_MODELS: readonly string[] = parseModels(env.GEMINI_MODELS) ?? DEFAULT_GEMINI_MODELS
 
 /** "a, b ,c" → ['a','b','c']; null when nothing usable is set. */
