@@ -5,11 +5,14 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { AssistantConversation } from './AssistantConversation'
 import { useAssistantSession } from './AssistantSession'
+import { useHandedQuestion } from '@/features/command/useHandedQuestion'
 
 /** The patient's Health Assistant: plain-language answers about their health and records. */
 export function AssistantPage() {
   const { t } = useTranslation()
-  const { chat, consented, newChat } = useAssistantSession()
+  const { chat, consented, newChat, setDraft } = useAssistantSession()
+  // From the command bar: asked at once, or left in the box until they agree to the terms.
+  useHandedQuestion((question) => (consented ? chat.send(question) : setDraft(question)))
 
   return (
     <>

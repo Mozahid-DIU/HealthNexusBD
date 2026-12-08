@@ -18,6 +18,7 @@ import { formatLongDate, formatNumber, initials } from '@/lib/format'
 import { useLanguage } from '@/i18n/useLanguage'
 import { NotificationBell } from '@/features/patient/NotificationBell'
 import { AssistantLauncher } from '@/features/patient/assistant/AssistantLauncher'
+import { CommandLauncher } from '@/features/command/CommandLauncher'
 import { AssistantSessionProvider } from '@/features/patient/assistant/AssistantSession'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthUser, Role } from '@/types/api'
@@ -220,6 +221,7 @@ export function DashboardLayout() {
   const isPatient = user.role === 'patient'
   // The corner button opens the Health Assistant everywhere except on its own page.
   const hasLauncher = isPatient && !location.pathname.startsWith('/patient/assistant')
+  const commandRole = user.role === 'patient' || user.role === 'doctor' ? user.role : null
 
   const shell = (
     <div className="min-h-screen bg-surface-soft">
@@ -254,6 +256,11 @@ export function DashboardLayout() {
             <Badge tone="brand">{t(`roles.${user.role}`)}</Badge>
             <span className="text-sm text-slate">{formatLongDate(new Date(), lang)}</span>
           </div>
+          {commandRole && (
+            <div className="flex min-w-0 justify-center sm:flex-1">
+              <CommandLauncher role={commandRole} stacked={hasLauncher} />
+            </div>
+          )}
           <div className="flex items-center gap-1 sm:gap-2">
             {user.role === 'patient' && <NotificationBell />}
             <LanguageToggle />
@@ -264,7 +271,7 @@ export function DashboardLayout() {
           id="main-content"
           tabIndex={-1}
           // Room at the bottom so the corner button never covers the last controls.
-          className={`mx-auto w-full max-w-300 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-8 ${hasLauncher ? 'pb-28 lg:pb-28' : ''}`}
+          className={`mx-auto w-full max-w-300 px-4 py-6 outline-none sm:px-6 lg:px-10 lg:py-8 ${hasLauncher ? 'pb-28 max-sm:pb-40 lg:pb-28' : commandRole ? 'max-sm:pb-24' : ''}`}
         >
           <Suspense fallback={<LoadingBlock lines={4} />}>
             <Outlet />

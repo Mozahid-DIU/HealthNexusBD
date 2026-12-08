@@ -8,6 +8,7 @@ import type { TranslationKey } from '@/i18n'
 import { doctorApi, doctorKeys } from '../api'
 import { AnswerView, type ChartTabTarget } from './AnswerView'
 import { useAskStore, type AskEntry } from './askStore'
+import { useHandedQuestion } from '@/features/command/useHandedQuestion'
 
 const MAX_CHARS = 500
 const EXAMPLES: TranslationKey[] = ['doctor.ask.example1', 'doctor.ask.example2', 'doctor.ask.example3', 'doctor.ask.example4']
@@ -88,6 +89,8 @@ export function AskChartPage() {
     e.preventDefault()
     send()
   }
+  // A question from the command bar ("does he have diabetes?") is asked straight away.
+  useHandedQuestion((handed) => send(handed))
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault()

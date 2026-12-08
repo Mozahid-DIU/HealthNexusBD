@@ -14,6 +14,7 @@ import { doctorRouter } from './modules/doctor/doctor.routes.ts'
 import { patientRouter } from './modules/patient/patient.routes.ts'
 import { labRouter } from './modules/lab/lab.routes.ts'
 import { assistantRouter } from './modules/assistant/assistant.routes.ts'
+import { commandRouter } from './modules/command/command.routes.ts'
 
 /** Origins of the patient Android app (Capacitor serves the app's pages from these). */
 export const APP_ORIGINS = ['https://localhost', 'capacitor://localhost']
@@ -45,6 +46,7 @@ export function createApp() {
   app.use('/api/patient', patientRouter)
   app.use('/api/lab', labRouter)
   app.use('/api/assistant', assistantRouter)
+  app.use('/api/command', commandRouter)
 
   // 404 + global error handler (must be last)
   app.use(notFoundHandler)
