@@ -9,7 +9,7 @@ const config: CapacitorConfig = {
   appId: 'bd.healthnexus.app',
   appName: 'HealthNexus BD',
   webDir: 'dist',
-  backgroundColor: '#0f1b2d',
+  backgroundColor: '#ffffff',
   // The app shows the live website, so every deploy reaches installed apps at once:
   // no new APK needed. offline.html (bundled) is shown when there is no connection.
   server: { url: 'https://healthnexus-bd.vercel.app', errorPath: 'offline.html' },
