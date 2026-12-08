@@ -63,6 +63,10 @@ export const en = {
     tooLong: 'This is too long',
   },
 
+  push: {
+    channelUpdates: 'Updates',
+    channelEmergency: 'Emergency alerts',
+  },
   command: {
     launch: 'Say or type what you need',
     title: 'What would you like to do?',

@@ -19,6 +19,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { NotificationBell } from '@/features/patient/NotificationBell'
 import { AssistantLauncher } from '@/features/patient/assistant/AssistantLauncher'
 import { CommandLauncher } from '@/features/command/CommandLauncher'
+import { PushRegistration } from '@/features/push/PushRegistration'
 import { AssistantSessionProvider } from '@/features/patient/assistant/AssistantSession'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthUser, Role } from '@/types/api'
@@ -280,6 +281,7 @@ export function DashboardLayout() {
       </div>
 
       {hasLauncher && <AssistantLauncher />}
+      {isPatient && <PushRegistration />}
     </div>
   )
 

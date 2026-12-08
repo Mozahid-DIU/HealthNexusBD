@@ -65,6 +65,10 @@ export const bn: CoreMessages = {
     tooLong: 'লেখাটি অনেক বড় হয়ে গেছে',
   },
 
+  push: {
+    channelUpdates: 'আপডেট',
+    channelEmergency: 'জরুরি সতর্কতা',
+  },
   command: {
     launch: 'কী দরকার, বলুন বা লিখুন',
     title: 'কী করতে চান?',

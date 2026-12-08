@@ -48,6 +48,8 @@ export const envSchema = z.object({
   // Empty (as in .env.example) means "not set": the parser then uses Gemini, then rules.
   RX_MODEL_URL: z.union([z.string().url(), z.literal('')]).optional(),
   RX_MODEL_API_KEY: z.string().optional().default(''),
+  // Optional (v2): the Firebase service-account JSON, for push notifications to the Android app.
+  FIREBASE_SERVICE_ACCOUNT: z.string().optional().default(''),
   SMS_API_KEY: z.string().optional().default(''),
   SMS_SENDER_ID: z.string().optional().default(''),
   SMS_API_URL: z.string().optional().default('https://bulksmsbd.net/api/smsapi'),

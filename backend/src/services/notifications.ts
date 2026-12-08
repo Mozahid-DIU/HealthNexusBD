@@ -1,13 +1,15 @@
 import type { NotificationType } from '@prisma/client'
 import { prisma } from '../config/prisma.ts'
 import { logger } from '../utils/logger.ts'
+import { pushToPatient } from './push.ts'
 
 /**
  * Patient notifications (SRS FR-21), shown in the patient's in-app inbox: new lab
  * reports, follow-up reminders, and doctor activity (an access request, access
  * granted, a new visit).
  *
- * In-app only. SMS carries one-time codes, and (v2) the emergency-access notices sent
+ * In the app inbox, and (v2) as a push notification to the Android app (services/push.ts).
+ * SMS carries one-time codes, and (v2) the emergency-access notices sent
  * from modules/consent/emergency.service.ts, because a patient must hear about those
  * even if they never open the app.
  * Delivery is best-effort and never fails the action that triggered it.
@@ -35,6 +37,8 @@ async function notifyPatient(notice: PatientNotice): Promise<void> {
       params: notice.params,
     },
   })
+  // v2: also to the patient's phone (the Android app), without clinical detail. Not awaited.
+  void pushToPatient(notice.patientId, notice.type, notice.params)
 }
 
 /** Record a notification; a failure is logged and never reaches the caller. */

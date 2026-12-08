@@ -7,3 +7,7 @@ Supervisors Digital sign/
 __pycache__/
 *.pyc
 ~$*
+
+# Firebase: the service-account key is a secret; google-services.json goes in via a GitHub secret.
+google-services.json
+*firebase-adminsdk*.json

@@ -174,6 +174,7 @@ model Patient {
   labReports     LabReport[]
   auditSubjects  AuditLog[]      @relation("SubjectLogs")
   notifications  Notification[]
+  pushDevices    PushDevice[]
   nominees       Nominee[]
   recordChunks   RecordChunk[]
 
@@ -435,6 +436,23 @@ enum NotificationType {
   access_granted
   new_record
   emergency_access // v2: a doctor opened the records in an emergency
+}
+
+/// v2: a phone (the Android app) that gets push notifications for this patient.
+model PushDevice {
+  id        String   @id @default(uuid()) @db.Uuid
+  patientId String   @map("patient_id") @db.Uuid
+  /// The Firebase Cloud Messaging registration token of the app install.
+  token     String   @unique
+  /// The language the push text is written in ("bn" or "en").
+  lang      String   @default("bn") @db.VarChar(2)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+
+  @@index([patientId])
+  @@map("push_devices")
 }
 
 /// In-app notification for a patient (no SMS: SMS carries only one-time codes).

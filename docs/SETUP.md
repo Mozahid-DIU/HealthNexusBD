@@ -109,6 +109,13 @@ Push to `main` and both halves update themselves:
 | Patient Android app | GitHub Actions → Releases `app-latest` | The app shows the live website, so installed apps update on every Vercel deploy; a new APK is only needed when the app shell itself changes (icon, permissions). |
 | Prescription model | Modal, app `healthnexus-med` | Not tied to git: redeploy with `python -m modal deploy ml/serve/modal_app.py` only when the model or server changes. |
 
+**Push notifications (Android app).** Firebase project with the Android app `bd.healthnexus.app`.
+Two secrets, never committed:
+- GitHub → Settings → Secrets → Actions → `GOOGLE_SERVICES_JSON`: the contents of
+  `google-services.json`. Without it, the APK is built without push.
+- Render → Environment → `FIREBASE_SERVICE_ACCOUNT`: the service-account key JSON. Without it,
+  the backend sends no push. The inbox still works either way.
+
 Check a deploy: Render → service → Events; Vercel → project → Deployments. If a Render build
 fails (for example a migration error), the previous version stays live.
 

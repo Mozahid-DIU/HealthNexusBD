@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { ROLE_LOGIN } from '@/app/navigation'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
+import { unregisterPush } from '@/features/push/PushRegistration'
 
 /**
  * Sign out: revoke the session on the server, then always clear locally — even if the
@@ -13,7 +14,11 @@ export function useLogout() {
   const navigate = useNavigate()
   const clear = useAuthStore((s) => s.clear)
   return useMutation({
-    mutationFn: () => api.post('/auth/logout'),
+    mutationFn: async () => {
+      // A patient's phone stops getting their notifications (needs the session, so first).
+      if (useAuthStore.getState().user?.role === 'patient') await unregisterPush()
+      return api.post('/auth/logout')
+    },
     onSettled: () => {
       const role = useAuthStore.getState().user?.role
       clear()

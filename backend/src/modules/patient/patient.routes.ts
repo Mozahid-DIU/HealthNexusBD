@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import { enrollFaceController, faceSchema, removeFaceController } from '../face/face.ts'
+import { pushTokenRemoveSchema, pushTokenSchema, registerPushController, removePushController } from '../push/push.ts'
 import { authenticate } from '../../middleware/auth.ts'
 import { requireRole } from '../../middleware/rbac.ts'
 import { validate } from '../../middleware/validate.ts'
@@ -45,6 +46,8 @@ patientRouter.post('/profile/nid', authLimiter, validate(addNidSchema), addNidCo
 // v2 emergency face ID: the patient turns it on (a descriptor, never a photo) or off.
 patientRouter.put('/face', authLimiter, validate(faceSchema), enrollFaceController)
 patientRouter.delete('/face', removeFaceController)
+patientRouter.put('/push-token', validate(pushTokenSchema), registerPushController)
+patientRouter.delete('/push-token', validate(pushTokenRemoveSchema), removePushController)
 
 // Emergency nominees (v2): each one confirms their phone with an SMS code.
 patientRouter.get('/nominees', listNomineesController)

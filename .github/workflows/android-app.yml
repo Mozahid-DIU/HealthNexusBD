@@ -21,6 +21,8 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      HAS_FIREBASE: ${{ secrets.GOOGLE_SERVICES_JSON != '' }}
     defaults:
       run:
         working-directory: frontend
@@ -53,14 +55,29 @@ jobs:
           VITE_APP: android
           VITE_API_URL: https://healthnexus-bd-api.onrender.com/api
 
+      # Push notifications need Firebase's config (repo secret GOOGLE_SERVICES_JSON). Without
+      # it the push plugin is left out, because the app would crash on start without Firebase.
+      - name: Leave out push notifications when Firebase is not set up
+        if: ${{ env.HAS_FIREBASE != 'true' }}
+        run: npm uninstall @capacitor/push-notifications
+
       - name: Create the Android project with our icon and splash
         run: |
           npx cap add android
-          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#0b5cad' --splashBackgroundColor '#0f1b2d'
+          npx --yes @capacitor/assets generate --android --iconBackgroundColor '#ffffff' --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#0f1b2d'
           npx cap sync android
           # Emergency face ID uses the camera inside the app.
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
           grep -q 'android.permission.CAMERA' android/app/src/main/AndroidManifest.xml
+          # Android 13+ asks before showing notifications.
+          sed -i 's#</manifest>#    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.POST_NOTIFICATIONS' android/app/src/main/AndroidManifest.xml
+
+      - name: Add the Firebase config
+        if: ${{ env.HAS_FIREBASE == 'true' }}
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
 
       - name: Build the APK
         working-directory: frontend/android
