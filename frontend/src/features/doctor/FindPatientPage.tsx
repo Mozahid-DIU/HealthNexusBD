@@ -62,7 +62,7 @@ function PatientCard({ patient }: { patient: SearchResult }) {
         <UserRound aria-hidden className="h-6 w-6" />
       </span>
       <div className="min-w-0">
-        <p className="truncate text-lg font-black text-ink">{patient.fullName}</p>
+        <p className="break-words text-lg font-black leading-tight text-ink">{patient.fullName}</p>
         <p className="flex flex-wrap gap-x-3 text-sm text-slate">
           <span className="font-mono">{patient.uhid}</span>
           {gender && <span>{gender}</span>}
@@ -312,15 +312,19 @@ export function FindPatientPage() {
             {patient && (
               <section aria-label={patient.fullName} className="space-y-5 rounded-2xl border border-line p-5">
                 {viaFace && (
-                  <div role="status" className="flex flex-wrap items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
+                  <div role="status" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">
                     <ScanFace aria-hidden className="mt-0.5 h-5 w-5 shrink-0 text-red-700" />
                     <div className="min-w-0 flex-1 text-sm">
                       <p className="font-bold text-red-800">{t('face.foundTitle')}</p>
-                      <p className="text-red-900/80">{t('face.foundBody')}</p>
+                      <p className="mt-0.5 text-red-900/80">{t('face.foundBody')}</p>
+                      <button
+                        type="button"
+                        onClick={startOver}
+                        className="mt-2 font-semibold text-red-800 underline underline-offset-2 hover:text-red-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700"
+                      >
+                        {t('doctor.find.newSearch')}
+                      </button>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={startOver}>
-                      {t('doctor.find.newSearch')}
-                    </Button>
                   </div>
                 )}
                 <PatientCard patient={patient} />
