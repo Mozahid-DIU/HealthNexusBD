@@ -104,4 +104,27 @@ describe('forgot password', () => {
 
     expect(screen.getByLabelText('Email or mobile number')).toHaveValue('01999123456')
   })
+
+  it('shows the one-minute wait after going back, instead of silently sending nothing', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const { calls } = mockApi({ 'POST /auth/forgot-password': sent })
+    renderPage(<ForgotPasswordPage />, { path: '/forgot-password' })
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+
+    await user.type(screen.getByLabelText('Email or mobile number'), 'you@example.com')
+    await user.click(screen.getByRole('button', { name: 'Send reset code' }))
+    await user.click(await screen.findByRole('button', { name: 'Use a different email or number' }))
+
+    const send = screen.getByRole('button', { name: 'Send reset code' })
+    expect(send).toBeDisabled()
+    expect(screen.getByText(/Send again in \d+s/)).toBeInTheDocument()
+
+    for (let i = 0; i < 60; i++) await act(() => vi.advanceTimersByTime(1000))
+    await user.clear(screen.getByLabelText('Email or mobile number'))
+    await user.type(screen.getByLabelText('Email or mobile number'), '01999123456')
+    await user.click(screen.getByRole('button', { name: 'Send reset code' }))
+
+    expect(await screen.findByText('Enter the 6-digit code we sent by SMS to 01999123456.')).toBeInTheDocument()
+    expect(calls.map((c) => c.body)).toEqual([{ identifier: 'you@example.com' }, { identifier: '01999123456' }])
+  })
 })

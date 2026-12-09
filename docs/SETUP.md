@@ -11,7 +11,7 @@
   - PostgreSQL `DATABASE_URL`
   - Gemini API key
   - BulkSMSBD API key + Sender ID (+ small balance)
-  - Gmail + App Password
+  - Brevo API key (email over HTTPS; Render's free plan blocks SMTP), or Gmail + App Password locally
 
 ## 1. Get a database (Neon example)
 

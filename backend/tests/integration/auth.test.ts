@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken'
 import request from 'supertest'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.ts'
 import { env } from '../../src/config/env.ts'
 import { prisma } from '../../src/config/prisma.ts'
@@ -317,6 +317,24 @@ describe('password reset', () => {
       expect(res.status).toBe(400)
       expect(res.body.error).toBe(unknown.body.error)
     }
+  })
+
+  it('drops a code that could not be delivered, so the person can ask again at once', async () => {
+    const { user } = await createPatient()
+    const count = () => prisma.passwordResetToken.count({ where: { userId: user.id } })
+    Object.assign(env, { BREVO_API_KEY: 'brevo-test-key' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"message":"sender not valid"}', { status: 400 })))
+    try {
+      expect((await forgot(user.email)).status).toBe(200)
+      await vi.waitFor(async () => expect(await count()).toBe(0))
+    } finally {
+      Object.assign(env, { BREVO_API_KEY: '' })
+      vi.unstubAllGlobals()
+    }
+
+    // No one-minute wait: the phone gets a code straight away.
+    await forgot(user.phone)
+    expect(await count()).toBe(1)
   })
 
   it('issues one code even when many requests arrive at once', async () => {

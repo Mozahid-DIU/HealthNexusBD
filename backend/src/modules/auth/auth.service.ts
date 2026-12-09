@@ -267,7 +267,8 @@ export async function forgotPassword(identifier: string) {
   const codeHash = await hashOtp(code) // hashed for every request: same work either way
 
   let devOtp: string | undefined
-  if (lookup && user && (await issueResetCode(user.id, codeHash))) {
+  const tokenId = lookup && user ? await issueResetCode(user.id, codeHash) : null
+  if (lookup && user && tokenId) {
     // The account was found by what was typed, so an email lookup means it has that email.
     const email = 'email' in lookup ? lookup.email : null
     const simulated = email ? !isEmailConfigured() : smsIsSimulated(user.phone)
@@ -275,7 +276,7 @@ export async function forgotPassword(identifier: string) {
     const delivery = email
       ? sendPasswordResetOtp(email, code)
       : sendSms(user.phone, resetSmsText(code), 'password reset')
-    delivery.catch((err: unknown) => logger.error({ err, userId: user.id }, 'Password reset code could not be delivered'))
+    delivery.catch((err: unknown) => releaseUndelivered(user.id, tokenId, err))
     // Local testing only: show the code when nothing is really sent. Never in
     // production, where it would let anyone reset any account.
     if (simulated && env.NODE_ENV !== 'production') devOtp = code
@@ -294,11 +295,22 @@ function resetSmsText(code: string): string {
 }
 
 /**
+ * A code that never arrived must not hold the person back: drop it, so it neither
+ * starts the one-minute wait nor counts toward the hourly limit.
+ */
+async function releaseUndelivered(userId: string, tokenId: string, err: unknown): Promise<void> {
+  logger.error({ err, userId }, 'Password reset code could not be delivered')
+  await prisma.passwordResetToken
+    .deleteMany({ where: { id: tokenId, isUsed: false } })
+    .catch((dbErr: unknown) => logger.error({ err: dbErr, userId }, 'Undelivered reset code could not be released'))
+}
+
+/**
  * Store a new code unless this account was sent one under a minute ago, or five in the
  * last hour (each may be an SMS). Locked per account, so parallel requests can't all
- * pass the check at once. Returns whether a code was issued.
+ * pass the check at once. Returns the new code's id, or null when none was issued.
  */
-async function issueResetCode(userId: string, codeHash: string): Promise<boolean> {
+async function issueResetCode(userId: string, codeHash: string): Promise<string | null> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
     const recent = await tx.passwordResetToken.findMany({
@@ -307,14 +319,15 @@ async function issueResetCode(userId: string, codeHash: string): Promise<boolean
       orderBy: { createdAt: 'desc' },
     })
     const last = recent[0]?.createdAt.getTime()
-    if (recent.length >= RESET_MAX_PER_HOUR) return false
-    if (last !== undefined && Date.now() - last < RESET_RESEND_COOLDOWN_MS) return false
+    if (recent.length >= RESET_MAX_PER_HOUR) return null
+    if (last !== undefined && Date.now() - last < RESET_RESEND_COOLDOWN_MS) return null
 
     await tx.passwordResetToken.updateMany({ where: { userId, isUsed: false }, data: { isUsed: true } })
-    await tx.passwordResetToken.create({
+    const token = await tx.passwordResetToken.create({
       data: { userId, codeHash, expiresAt: minutesFromNow(env.OTP_TTL_MINUTES), createdAt: new Date() },
+      select: { id: true },
     })
-    return true
+    return token.id
   })
 }
 

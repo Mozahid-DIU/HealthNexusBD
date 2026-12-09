@@ -59,6 +59,9 @@ export const envSchema = z.object({
   EMAIL_USER: z.string().optional().default(''),
   EMAIL_APP_PASSWORD: z.string().optional().default(''),
   EMAIL_FROM: z.string().optional().default('HealthNexus BD <no-reply@healthnexus.bd>'),
+  // Brevo HTTPS email API (port 443). Wins over SMTP when set; EMAIL_FROM must be a
+  // sender verified in Brevo.
+  BREVO_API_KEY: z.string().optional().default(''),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),

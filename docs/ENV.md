@@ -25,9 +25,10 @@
 | `SMS_API_KEY` | BulkSMSBD API key | bulksmsbd.net dashboard |
 | `SMS_SENDER_ID` | BulkSMSBD sender ID | from BulkSMSBD (non-masking ok for capstone) |
 | `SMS_API_URL` | BulkSMSBD endpoint (HTTPS, so the key is encrypted in transit) | `https://bulksmsbd.net/api/smsapi` |
-| `EMAIL_USER` | Gmail address (forgot-password OTP) | project gmail |
+| `BREVO_API_KEY` | Brevo HTTPS email API key (forgot-password OTP). **Use this on Render**: the free plan blocks SMTP ports 25/465/587 | brevo.com → SMTP & API → API Keys |
+| `EMAIL_USER` | Gmail address (SMTP fallback, local dev) | project gmail |
 | `EMAIL_APP_PASSWORD` | Gmail App Password | myaccount.google.com/apppasswords (needs 2FA on) |
-| `EMAIL_FROM` | From name/address | `HealthNexus BD <no-reply@...>` |
+| `EMAIL_FROM` | From name/address (with Brevo: a sender verified in Brevo) | `HealthNexus BD <you@gmail.com>` |
 | `SESSION_TTL_MINUTES` | Consent session lifetime | `30` |
 | `CORS_ORIGIN` | Allowed frontend origin | `http://localhost:5173` |
 | `SMS_DAILY_LIMIT` | Most real SMS sent per Dhaka day (cost guard). Shared by consent, password reset, registration and phone confirmation codes. | `200` |

@@ -4,12 +4,15 @@ import { env } from '../config/env.ts'
 import { logger } from '../utils/logger.ts'
 
 /**
- * Transactional email (password-reset OTP) via Gmail SMTP.
+ * Transactional email (password-reset OTP).
  *
- * Two modes, chosen by whether EMAIL_USER + EMAIL_APP_PASSWORD are set:
- *   - real: sends through Gmail using an App Password.
- *   - demo: no email is sent; outside production the code is logged (and returned to
- *     the caller) so the flow can be tested without a mailbox.
+ * Three modes, picked from the environment:
+ *   - brevo: BREVO_API_KEY is set. Sent over Brevo's HTTPS API (port 443). This is the
+ *     one to use on Render: its free plan blocks the SMTP ports (25, 465, 587).
+ *   - smtp: EMAIL_USER + EMAIL_APP_PASSWORD are set. Sent through Gmail SMTP with an App
+ *     Password (fine locally and on hosts that allow SMTP).
+ *   - demo: neither is set. Nothing is sent; outside production the code is logged (and
+ *     returned to the caller) so the flow can be tested without a mailbox.
  */
 
 export type EmailMode = 'demo' | 'real'
@@ -19,19 +22,59 @@ export interface EmailResult {
   mode: EmailMode
 }
 
+const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
+const SEND_TIMEOUT_MS = 10_000
+
 let transporter: Transporter | null = null
 function getTransporter(): Transporter {
   if (!transporter) {
     transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: { user: env.EMAIL_USER, pass: env.EMAIL_APP_PASSWORD },
+      // Fail fast when the network blocks SMTP, instead of nodemailer's two-minute wait.
+      connectionTimeout: SEND_TIMEOUT_MS,
+      greetingTimeout: SEND_TIMEOUT_MS,
     })
   }
   return transporter
 }
 
 export function isEmailConfigured(): boolean {
-  return Boolean(env.EMAIL_USER && env.EMAIL_APP_PASSWORD)
+  return Boolean(env.BREVO_API_KEY || (env.EMAIL_USER && env.EMAIL_APP_PASSWORD))
+}
+
+/** "HealthNexus BD <a@b.c>" → { name, email }; a bare address keeps the app's name. */
+export function parseSender(from: string): { name: string; email: string } {
+  const match = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(from)
+  if (match) return { name: match[1].trim() || 'HealthNexus BD', email: match[2].trim() }
+  return { name: 'HealthNexus BD', email: from.trim() }
+}
+
+interface Mail {
+  to: string
+  subject: string
+  text: string
+  html: string
+}
+
+async function sendWithBrevo(mail: Mail): Promise<void> {
+  const res = await fetch(BREVO_URL, {
+    method: 'POST',
+    headers: { 'api-key': env.BREVO_API_KEY, 'content-type': 'application/json', accept: 'application/json' },
+    body: JSON.stringify({
+      sender: parseSender(env.EMAIL_FROM),
+      to: [{ email: mail.to }],
+      subject: mail.subject,
+      textContent: mail.text,
+      htmlContent: mail.html,
+    }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+  })
+  if (!res.ok) {
+    // Brevo explains refusals (unverified sender, bad key) in a short JSON message.
+    const detail = (await res.text().catch(() => '')).slice(0, 300)
+    throw new Error(`Brevo refused the email (HTTP ${res.status}): ${detail}`)
+  }
 }
 
 export async function sendPasswordResetOtp(to: string, code: string): Promise<EmailResult> {
@@ -52,7 +95,9 @@ export async function sendPasswordResetOtp(to: string, code: string): Promise<Em
     return { delivered: false, mode: 'demo' }
   }
 
-  await getTransporter().sendMail({ from: env.EMAIL_FROM, to, subject, text, html })
-  logger.info({ to }, 'Password reset OTP emailed')
+  const mail = { to, subject, text, html }
+  if (env.BREVO_API_KEY) await sendWithBrevo(mail)
+  else await getTransporter().sendMail({ from: env.EMAIL_FROM, ...mail })
+  logger.info({ via: env.BREVO_API_KEY ? 'brevo' : 'smtp' }, 'Password reset OTP emailed')
   return { delivered: true, mode: 'real' }
 }

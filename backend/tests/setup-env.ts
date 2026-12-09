@@ -19,6 +19,7 @@ Object.assign(process.env, {
   SMS_API_KEY: '',
   EMAIL_USER: '',
   EMAIL_APP_PASSWORD: '',
+  BREVO_API_KEY: '',
   CLOUDINARY_CLOUD_NAME: '',
   CLOUDINARY_API_KEY: '',
   CLOUDINARY_API_SECRET: '',

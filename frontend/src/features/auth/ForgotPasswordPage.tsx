@@ -14,7 +14,7 @@ import { FormError } from '@/components/ui/FormError'
 import { parseAccount, type AccountTarget } from '@/lib/identifier'
 import { formatNumber } from '@/lib/format'
 import { useLanguage } from '@/i18n/useLanguage'
-import { RESEND_AFTER_SECONDS, useResendTimer } from './useResendTimer'
+import { RESEND_AFTER_SECONDS, useResendTimer, type ResendTimer } from './useResendTimer'
 
 type Step = 'request' | 'reset' | 'done'
 
@@ -22,6 +22,9 @@ export function ForgotPasswordPage() {
   const { t } = useTranslation()
   const [step, setStep] = useState<Step>('request')
   const [target, setTarget] = useState<AccountTarget | null>(null)
+  // One wait for the whole page: the server allows one code a minute per account, so
+  // switching from email to phone straight away would be refused without a word.
+  const timer = useResendTimer(0)
 
   const subtitle =
     step === 'request'
@@ -45,14 +48,21 @@ export function ForgotPasswordPage() {
       {step === 'request' && (
         <RequestForm
           defaultValue={target?.value}
+          wait={timer.left}
           onSent={(sent) => {
             setTarget(sent)
+            timer.restart()
             setStep('reset')
           }}
         />
       )}
       {step === 'reset' && target && (
-        <ResetForm target={target} onDone={() => setStep('done')} onChangeTarget={() => setStep('request')} />
+        <ResetForm
+          target={target}
+          timer={timer}
+          onDone={() => setStep('done')}
+          onChangeTarget={() => setStep('request')}
+        />
       )}
       {step === 'done' && (
         <Link
@@ -66,8 +76,16 @@ export function ForgotPasswordPage() {
   )
 }
 
-function RequestForm({ defaultValue, onSent }: { defaultValue?: string; onSent: (target: AccountTarget) => void }) {
+interface RequestFormProps {
+  defaultValue?: string
+  /** Seconds before another code may be asked for (0 = now). */
+  wait: number
+  onSent: (target: AccountTarget) => void
+}
+
+function RequestForm({ defaultValue, wait, onSent }: RequestFormProps) {
   const { t } = useTranslation()
+  const lang = useLanguage()
   const {
     register,
     handleSubmit,
@@ -95,25 +113,31 @@ function RequestForm({ defaultValue, onSent }: { defaultValue?: string; onSent: 
         error={errors.identifier?.message}
         {...register('identifier')}
       />
-      <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending}>
+      <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending || wait > 0}>
         {mutation.isPending ? t('auth.forgot.sending') : t('auth.forgot.send')}
       </Button>
+      {wait > 0 && (
+        <p aria-live="polite" className="text-center text-[13px] text-slate">
+          {t('auth.forgot.resendIn', { seconds: formatNumber(wait, lang) })}
+        </p>
+      )}
     </form>
   )
 }
 
 function ResetForm({
   target,
+  timer,
   onDone,
   onChangeTarget,
 }: {
   target: AccountTarget
+  timer: ResendTimer
   onDone: () => void
   onChangeTarget: () => void
 }) {
   const { t } = useTranslation()
   const lang = useLanguage()
-  const timer = useResendTimer()
   const {
     register,
     handleSubmit,
