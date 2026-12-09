@@ -28,6 +28,18 @@ const hasNativeSpeech = () => Capacitor.isNativePlatform() && Capacitor.isPlugin
 
 const LOCALE: Record<Language, string> = { bn: 'bn-BD', en: 'en-US' }
 
+/** The phone stops listening by itself after a pause; this caps a long or stuck session. */
+export const NATIVE_LISTEN_MS = 12_000
+const NATIVE_GRACE_MS = 4_000
+
+/** The Android recogniser's error text → what we tell the person. */
+export function nativeError(err: unknown): SpeechError {
+  const message = err instanceof Error ? err.message : String(err)
+  if (/permission/i.test(message)) return 'denied'
+  if (/no match|no speech|speech timeout/i.test(message)) return 'no-speech'
+  return 'failed'
+}
+
 /**
  * Speech to text, in Bangla or English: the phone's recogniser in the Android app, the
  * browser's on the website (Chrome, Edge, Safari). Where neither exists, `supported` is
@@ -78,20 +90,28 @@ export function useSpeech(lang: Language, onFinal: (text: string) => void) {
       setListening(false)
       return
     }
-    let text = ''
-    await SpeechRecognition.removeAllListeners()
-    await SpeechRecognition.addListener('partialResults', (data) => {
-      text = data.matches[0] ?? text
-      setHeard(text)
-    })
-    await SpeechRecognition.addListener('listeningState', (data) => {
-      if (data.status !== 'stopped') return
-      void SpeechRecognition.removeAllListeners()
+    // Without partial results, start() settles once with the whole sentence, or rejects on
+    // an error. (With partial results the plugin resolves at once, reports "stopped" before
+    // the final words and stays silent on errors, so the sentence was lost.)
+    // stop() makes the recogniser finish early; its own promise never settles, so not awaited.
+    stopRef.current = () => void SpeechRecognition.stop()
+    const autoStop = window.setTimeout(() => void SpeechRecognition.stop(), NATIVE_LISTEN_MS)
+    // Some recognisers never answer at all: give up rather than stay stuck "listening".
+    const giveUp = new Promise<{ matches?: string[] }>((resolve) => window.setTimeout(() => resolve({}), NATIVE_LISTEN_MS + NATIVE_GRACE_MS))
+    try {
+      const result = await Promise.race([
+        SpeechRecognition.start({ language: LOCALE[lang], maxResults: 1, partialResults: false, popup: false }),
+        giveUp,
+      ])
+      const text = result.matches?.[0]?.trim() ?? ''
       if (!text) setError('no-speech')
       finish(text)
-    })
-    stopRef.current = () => void SpeechRecognition.stop()
-    await SpeechRecognition.start({ language: LOCALE[lang], maxResults: 1, partialResults: true, popup: false })
+    } catch (err) {
+      setError(nativeError(err))
+      setListening(false)
+    } finally {
+      window.clearTimeout(autoStop)
+    }
   }, [finish, lang])
 
   const start = useCallback(() => {
