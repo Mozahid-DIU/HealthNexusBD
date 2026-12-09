@@ -25,7 +25,9 @@
 | `SMS_API_KEY` | BulkSMSBD API key | bulksmsbd.net dashboard |
 | `SMS_SENDER_ID` | BulkSMSBD sender ID | from BulkSMSBD (non-masking ok for capstone) |
 | `SMS_API_URL` | BulkSMSBD endpoint (HTTPS, so the key is encrypted in transit) | `https://bulksmsbd.net/api/smsapi` |
-| `BREVO_API_KEY` | Brevo HTTPS email API key (forgot-password OTP). **Use this on Render**: the free plan blocks SMTP ports 25/465/587 | brevo.com → SMTP & API → API Keys |
+| `EMAIL_SCRIPT_URL` | Gmail relay web app URL (`…/exec`) for the forgot-password OTP. **Use this on Render**: the free plan blocks SMTP | deploy `backend/scripts/email-relay.gs` (steps in the file) |
+| `EMAIL_SCRIPT_SECRET` | Shared secret; same value as the script's `RELAY_SECRET` property | any long random string |
+| `BREVO_API_KEY` | Brevo HTTPS email API key (forgot-password OTP), an alternative to the relay | brevo.com → SMTP & API → API Keys |
 | `EMAIL_USER` | Gmail address (SMTP fallback, local dev) | project gmail |
 | `EMAIL_APP_PASSWORD` | Gmail App Password | myaccount.google.com/apppasswords (needs 2FA on) |
 | `EMAIL_FROM` | From name/address (with Brevo: a sender verified in Brevo) | `HealthNexus BD <you@gmail.com>` |

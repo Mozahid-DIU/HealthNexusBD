@@ -62,6 +62,10 @@ export const envSchema = z.object({
   // Brevo HTTPS email API (port 443). Wins over SMTP when set; EMAIL_FROM must be a
   // sender verified in Brevo.
   BREVO_API_KEY: z.string().optional().default(''),
+  // Google Apps Script email relay (scripts/email-relay.gs): sends from the project Gmail
+  // over HTTPS. Wins over Brevo and SMTP when both are set.
+  EMAIL_SCRIPT_URL: z.string().optional().default(''),
+  EMAIL_SCRIPT_SECRET: z.string().optional().default(''),
   CLOUDINARY_CLOUD_NAME: z.string().optional().default(''),
   CLOUDINARY_API_KEY: z.string().optional().default(''),
   CLOUDINARY_API_SECRET: z.string().optional().default(''),

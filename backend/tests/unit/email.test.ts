@@ -44,6 +44,35 @@ describe('password reset email', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('sends through the Gmail relay (Apps Script) when its URL and secret are set', async () => {
+    Object.assign(env, {
+      EMAIL_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec',
+      EMAIL_SCRIPT_SECRET: 'relay-secret',
+      BREVO_API_KEY: 'brevo-test-key',
+    })
+    const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    expect(await sendPasswordResetOtp('patient@test.bd', '482913')).toEqual({ delivered: true, mode: 'real' })
+
+    // The relay wins over Brevo, and only gets the address, the code and the lifetime.
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    expect(url).toBe('https://script.google.com/macros/s/test/exec')
+    expect(JSON.parse(String(init.body))).toEqual({
+      secret: 'relay-secret',
+      to: 'patient@test.bd',
+      code: '482913',
+      minutes: env.OTP_TTL_MINUTES,
+    })
+  })
+
+  it('throws when the relay answers anything but ok (wrong secret, Gmail quota)', async () => {
+    Object.assign(env, { EMAIL_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec', EMAIL_SCRIPT_SECRET: 'x' })
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{"ok":false,"error":"forbidden"}', { status: 200 })))
+
+    await expect(sendPasswordResetOtp('patient@test.bd', '482913')).rejects.toThrow(/forbidden/)
+  })
+
   it('reads the sender name and address from EMAIL_FROM', () => {
     expect(parseSender('HealthNexus BD <a@b.com>')).toEqual({ name: 'HealthNexus BD', email: 'a@b.com' })
     expect(parseSender('"Clinic" <c@d.com>')).toEqual({ name: 'Clinic', email: 'c@d.com' })

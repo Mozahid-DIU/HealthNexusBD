@@ -6,9 +6,11 @@ import { logger } from '../utils/logger.ts'
 /**
  * Transactional email (password-reset OTP).
  *
- * Three modes, picked from the environment:
- *   - brevo: BREVO_API_KEY is set. Sent over Brevo's HTTPS API (port 443). This is the
- *     one to use on Render: its free plan blocks the SMTP ports (25, 465, 587).
+ * Modes, picked from the environment (first match wins):
+ *   - relay: EMAIL_SCRIPT_URL + EMAIL_SCRIPT_SECRET are set. A Google Apps Script web app
+ *     (scripts/email-relay.gs) sends it from the project Gmail, over HTTPS. Use this on
+ *     Render: its free plan blocks the SMTP ports (25, 465, 587).
+ *   - brevo: BREVO_API_KEY is set. Sent over Brevo's HTTPS API (port 443).
  *   - smtp: EMAIL_USER + EMAIL_APP_PASSWORD are set. Sent through Gmail SMTP with an App
  *     Password (fine locally and on hosts that allow SMTP).
  *   - demo: neither is set. Nothing is sent; outside production the code is logged (and
@@ -24,6 +26,8 @@ export interface EmailResult {
 
 const BREVO_URL = 'https://api.brevo.com/v3/smtp/email'
 const SEND_TIMEOUT_MS = 10_000
+/** Apps Script can take a few seconds to wake up. */
+const RELAY_TIMEOUT_MS = 20_000
 
 let transporter: Transporter | null = null
 function getTransporter(): Transporter {
@@ -39,8 +43,12 @@ function getTransporter(): Transporter {
   return transporter
 }
 
+function relayConfigured(): boolean {
+  return Boolean(env.EMAIL_SCRIPT_URL && env.EMAIL_SCRIPT_SECRET)
+}
+
 export function isEmailConfigured(): boolean {
-  return Boolean(env.BREVO_API_KEY || (env.EMAIL_USER && env.EMAIL_APP_PASSWORD))
+  return Boolean(relayConfigured() || env.BREVO_API_KEY || (env.EMAIL_USER && env.EMAIL_APP_PASSWORD))
 }
 
 /** "HealthNexus BD <a@b.c>" → { name, email }; a bare address keeps the app's name. */
@@ -55,6 +63,21 @@ interface Mail {
   subject: string
   text: string
   html: string
+}
+
+/** The relay writes the email itself; it is only told where, which code and for how long. */
+async function sendWithRelay(to: string, code: string): Promise<void> {
+  const res = await fetch(env.EMAIL_SCRIPT_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ secret: env.EMAIL_SCRIPT_SECRET, to, code, minutes: env.OTP_TTL_MINUTES }),
+    redirect: 'follow', // Apps Script answers through a redirect to googleusercontent.com
+    signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
+  })
+  const answer = (await res.json().catch(() => null)) as { ok?: unknown; error?: unknown } | null
+  if (!res.ok || answer?.ok !== true) {
+    throw new Error(`Email relay refused (HTTP ${res.status}): ${String(answer?.error ?? 'no answer')}`.slice(0, 300))
+  }
 }
 
 async function sendWithBrevo(mail: Mail): Promise<void> {
@@ -95,9 +118,11 @@ export async function sendPasswordResetOtp(to: string, code: string): Promise<Em
     return { delivered: false, mode: 'demo' }
   }
 
+  const via = relayConfigured() ? 'relay' : env.BREVO_API_KEY ? 'brevo' : 'smtp'
   const mail = { to, subject, text, html }
-  if (env.BREVO_API_KEY) await sendWithBrevo(mail)
+  if (via === 'relay') await sendWithRelay(to, code)
+  else if (via === 'brevo') await sendWithBrevo(mail)
   else await getTransporter().sendMail({ from: env.EMAIL_FROM, ...mail })
-  logger.info({ via: env.BREVO_API_KEY ? 'brevo' : 'smtp' }, 'Password reset OTP emailed')
+  logger.info({ via }, 'Password reset OTP emailed')
   return { delivered: true, mode: 'real' }
 }
