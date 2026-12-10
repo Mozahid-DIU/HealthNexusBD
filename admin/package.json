@@ -1,0 +1,18 @@
+{
+  "name": "healthnexus-admin",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "HealthNexus BD — admin console. A separate deploy that shares its UI and feature code with ../frontend.",
+  "scripts": {
+    "setup": "npm ci --prefix ../frontend && node scripts/link-deps.mjs",
+    "link": "node scripts/link-deps.mjs",
+    "dev": "vite",
+    "build": "tsc -p tsconfig.json && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "engines": {
+    "node": "22.x"
+  }
+}

@@ -3,6 +3,7 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { routes } from '@/app/routes'
 import { i18n } from '@/i18n'
+import { ADMIN_LOGIN_URL } from '@/lib/sites'
 import { renderRoutes } from '@/test/render'
 
 afterEach(async () => {
@@ -34,7 +35,7 @@ describe('landing page', () => {
   it('keeps a quiet way into the admin console in the footer', async () => {
     renderRoutes(routes, '/')
     const footer = await screen.findByRole('contentinfo')
-    expect(within(footer).getByRole('link', { name: 'Admin console' })).toHaveAttribute('href', '/admin/login')
+    expect(within(footer).getByRole('link', { name: 'Admin console' })).toHaveAttribute('href', ADMIN_LOGIN_URL)
   })
 
   it('shows what each role gets, one tab at a time', async () => {

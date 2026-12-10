@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Logo } from '@/components/brand/icons'
 import { Container } from '@/components/ui/Container'
 import { useLanguage } from '@/i18n/useLanguage'
+import { ADMIN_LOGIN_URL } from '@/lib/sites'
 
 export function Footer() {
   const { t } = useTranslation()
@@ -78,9 +79,9 @@ export function Footer() {
           </p>
           <div className="flex items-center gap-5">
             <p>{t('landing.footer.madeIn')}</p>
-            <Link to="/admin/login" className="text-white/60 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal">
+            <a href={ADMIN_LOGIN_URL} className="text-white/60 transition hover:text-white focus-visible:outline-2 focus-visible:outline-teal">
               {t('landing.footer.admin')}
-            </Link>
+            </a>
           </div>
         </Container>
       </div>

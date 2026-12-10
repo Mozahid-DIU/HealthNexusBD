@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { routes } from '@/app/routes'
+import { adminRoutes as routes } from '@/app/adminRoutes'
 import { i18n } from '@/i18n'
 import { renderRoutes } from '@/test/render'
 import { envelope, mockApi } from '@/test/mockApi'

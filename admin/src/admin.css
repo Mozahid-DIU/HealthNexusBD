@@ -1,0 +1,4 @@
+/* The main site's design system, plus its source folder for Tailwind to scan:
+   the admin pages and components live in ../frontend/src. */
+@import '../../frontend/src/styles/global.css';
+@source '../../frontend/src';

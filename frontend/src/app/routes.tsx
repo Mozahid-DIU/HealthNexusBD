@@ -1,13 +1,13 @@
-import { Navigate } from 'react-router-dom'
-import type { ComponentType } from 'react'
+import { useEffect } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
-import type { Role } from '@/types/api'
-import { GuestOnly, RequireRole, RoleHomeRedirect } from './guards'
+import { GuestOnly, RoleHomeRedirect } from './guards'
 import { NotFoundPage, RouteError } from './ErrorPages'
 import { RootLayout, RouteLoading } from './RootLayout'
-import { ROLE_HOME } from './navigation'
+import { areaPage, forgotPasswordPage, roleSection } from './routeParts'
 import { loadArea } from '@/i18n'
 import { IS_APP } from '@/lib/platform'
+import { ADMIN_URL, leaveTo } from '@/lib/sites'
 
 /**
  * Code-split routes: the landing page never downloads form, validation or dashboard
@@ -19,42 +19,18 @@ const landingPage = async () => {
 }
 const loginPage = async () => ({ Component: (await import('@/features/auth/LoginPage')).LoginPage })
 const registerPage = async () => ({ Component: (await import('@/features/auth/RegisterPage')).RegisterPage })
-const forgotPasswordPage = async () => ({
-  Component: (await import('@/features/auth/ForgotPasswordPage')).ForgotPasswordPage,
-})
-const dashboardLayout = async () => ({
-  Component: (await import('@/components/layout/dashboard/DashboardLayout')).DashboardLayout,
-})
+const patientPage = areaPage('patient')
+const doctorPage = areaPage('doctor')
+const labPage = areaPage('lab')
 
-const patientPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => async () => {
-  // The page and its strings load together, so it never renders untranslated keys.
-  const [module] = await Promise.all([load(), loadArea('patient')])
-  return { Component: module[name] }
+/** Sends an old /admin link to the same page on the admin console. */
+function AdminMoved() {
+  const { pathname, search } = useLocation()
+  useEffect(() => {
+    leaveTo(`${ADMIN_URL}${pathname}${search}`, { replace: true })
+  }, [pathname, search])
+  return <RouteLoading />
 }
-
-const doctorPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => async () => {
-  const [module] = await Promise.all([load(), loadArea('doctor')])
-  return { Component: module[name] }
-}
-
-const labPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => async () => {
-  const [module] = await Promise.all([load(), loadArea('lab')])
-  return { Component: module[name] }
-}
-
-const adminPage = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) => async () => {
-  const [module] = await Promise.all([load(), loadArea('admin')])
-  return { Component: module[name] }
-}
-
-/** Admin console pages, relative to /admin. */
-const ADMIN_PAGES: RouteObject[] = [
-  { index: true, lazy: adminPage(() => import('@/features/admin/AdminHome'), 'AdminHome') },
-  { path: 'verifications', lazy: adminPage(() => import('@/features/admin/VerificationsPage'), 'VerificationsPage') },
-  { path: 'users', lazy: adminPage(() => import('@/features/admin/UsersPage'), 'UsersPage') },
-  { path: 'audit', lazy: adminPage(() => import('@/features/admin/AuditLogPage'), 'AuditLogPage') },
-  { path: 'emergency', lazy: adminPage(() => import('@/features/admin/EmergencyPage'), 'EmergencyPage') },
-]
 
 /** Lab pages, relative to /lab, behind the "pending verification" gate. */
 const LAB_PAGES: RouteObject[] = [
@@ -97,14 +73,6 @@ const PATIENT_PAGES: RouteObject[] = [
   { path: 'profile', lazy: patientPage(() => import('@/features/patient/ProfilePage'), 'ProfilePage') },
 ]
 
-function roleSection(role: Role, pages: RouteObject[]): RouteObject {
-  return {
-    path: ROLE_HOME[role],
-    element: <RequireRole role={role} />,
-    children: [{ lazy: dashboardLayout, children: pages }],
-  }
-}
-
 export const routes: RouteObject[] = [
   {
     element: <RootLayout />,
@@ -119,8 +87,6 @@ export const routes: RouteObject[] = [
         children: [
           { path: '/login', lazy: loginPage },
           { path: '/register', lazy: registerPage },
-          // The admin console's own entrance (ranks above the /admin section).
-          { path: '/admin/login', lazy: adminPage(() => import('@/features/admin/AdminLoginPage'), 'AdminLoginPage') },
         ],
       },
       // Reachable while signed in too (e.g. resetting from a second device).
@@ -128,7 +94,8 @@ export const routes: RouteObject[] = [
       roleSection('patient', PATIENT_PAGES),
       roleSection('doctor', DOCTOR_PAGES),
       roleSection('lab', LAB_PAGES),
-      roleSection('admin', ADMIN_PAGES),
+      // The admin console is a separate site: old /admin links go there.
+      { path: '/admin/*', element: <AdminMoved /> },
       { path: '/app', element: <RoleHomeRedirect /> },
       { path: '*', element: <NotFoundPage /> },
     ],

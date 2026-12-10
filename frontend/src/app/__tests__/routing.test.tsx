@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { routes } from '../routes'
+import { adminRoutes } from '../adminRoutes'
+import { ADMIN_LOGIN_URL, ADMIN_URL, leaveTo } from '@/lib/sites'
 import { renderRoutes } from '@/test/render'
 import { useAuthStore } from '@/stores/auth'
 import type { AuthUser, Role } from '@/types/api'
+
+vi.mock('@/lib/sites', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/sites')>()),
+  leaveTo: vi.fn(),
+}))
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
@@ -41,7 +48,7 @@ describe('routing & guards', () => {
   it.each(['patient', 'doctor', 'lab', 'admin'] as const)('lets a %s into their own dashboard', async (role) => {
     const user = makeUser(role)
     signIn(user)
-    renderRoutes(routes, `/${role}`)
+    renderRoutes(role === 'admin' ? adminRoutes : routes, `/${role}`)
 
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(/Welcome,|Good to see you,|Platform overview/)
     expect(screen.getAllByRole('link', { name: 'Overview' })[0]).toHaveAttribute('aria-current', 'page')
@@ -49,8 +56,29 @@ describe('routing & guards', () => {
 
   it('redirects a user away from another role’s dashboard', async () => {
     signIn(makeUser('patient'))
-    const { router } = renderRoutes(routes, '/admin')
+    const { router } = renderRoutes(routes, '/doctor')
     await waitFor(() => expect(router.state.location.pathname).toBe('/patient'))
+  })
+
+  it('sends an old /admin link on the main site to the same page on the admin console', async () => {
+    renderRoutes(routes, '/admin/users?q=rahim')
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(`${ADMIN_URL}/admin/users?q=rahim`, { replace: true }))
+  })
+
+  it('opens the admin console instead of an admin session on the main site', async () => {
+    const admin = makeUser('admin')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => Promise.resolve(json({ success: true, data: { user: admin, accessToken: 'a', refreshToken: 'r' }, error: null }))),
+    )
+    renderRoutes(routes, '/login')
+
+    await userEvent.type(await screen.findByLabelText('Email or phone'), 'admin@hn.bd')
+    await userEvent.type(screen.getByLabelText('Password'), 'Demo@1234')
+    await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
+
+    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(ADMIN_LOGIN_URL))
+    expect(useAuthStore.getState().accessToken).toBeNull()
   })
 
   it('keeps signed-in users out of login/register', async () => {

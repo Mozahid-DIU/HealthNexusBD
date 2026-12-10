@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { SlowServerHint } from '@/components/ui/SlowServerHint'
 import { wakeServer } from '@/lib/api'
+import { SITE_URL } from '@/lib/sites'
 
 /** Hairline grid that fades toward the edges, behind the console card. */
 const GRID_STYLE = {
@@ -60,13 +61,13 @@ export function AdminLoginPage() {
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -right-32 hidden h-96 w-[24rem] rounded-full bg-teal/25 blur-[120px] sm:block" />
 
       <header className="relative z-10 flex items-center justify-between gap-4 px-4 py-5 sm:px-8">
-        <Link
-          to="/"
+        <a
+          href={SITE_URL}
           className="inline-flex items-center gap-2 rounded-lg text-sm font-medium text-white/60 transition hover:text-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-teal"
         >
           <ArrowLeft aria-hidden className="h-4 w-4" />
           {t('admin.login.back')}
-        </Link>
+        </a>
         <LanguageToggle tone="dark" />
       </header>
 
@@ -142,12 +143,12 @@ export function AdminLoginPage() {
 
           <p className="mt-6 text-center text-sm text-white/60">
             {t('admin.login.notAdmin')}{' '}
-            <Link
-              to="/login"
+            <a
+              href={`${SITE_URL}/login`}
               className="rounded font-semibold text-teal hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
             >
               {t('admin.login.mainSignIn')}
-            </Link>
+            </a>
           </p>
         </div>
       </main>

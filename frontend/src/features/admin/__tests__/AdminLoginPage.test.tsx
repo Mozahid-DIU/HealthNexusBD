@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { routes } from '@/app/routes'
+import { adminRoutes as routes } from '@/app/adminRoutes'
 import { i18n } from '@/i18n'
 import { useAuthStore } from '@/stores/auth'
 import { envelope, mockApi } from '@/test/mockApi'
 import { renderRoutes } from '@/test/render'
+import { SITE_URL } from '@/lib/sites'
 import type { AuthUser } from '@/types/api'
 
 const admin: AuthUser = {
@@ -74,7 +75,7 @@ describe('admin console sign-in', () => {
     expect(await screen.findByText('Incorrect email/phone or password.')).toHaveAttribute('role', 'alert')
     expect(router.state.location.pathname).toBe('/admin/login')
     expect(useAuthStore.getState().accessToken).toBeNull()
-    expect(screen.getByRole('link', { name: 'Use the main sign-in' })).toHaveAttribute('href', '/login')
+    expect(screen.getByRole('link', { name: 'Use the main sign-in' })).toHaveAttribute('href', `${SITE_URL}/login`)
   })
 
   it('checks the fields before calling the server', async () => {

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { routes } from '@/app/routes'
+import { adminRoutes } from '@/app/adminRoutes'
 import { renderRoutes } from '@/test/render'
 import { envelope, mockApi } from '@/test/mockApi'
 import { useAuthStore } from '@/stores/auth'
@@ -141,7 +142,7 @@ describe('DashboardLayout', () => {
         }),
       },
     })
-    renderRoutes(routes, '/admin/users')
+    renderRoutes(adminRoutes, '/admin/users')
 
     const sidebar = await screen.findByRole('complementary')
     expect(await within(sidebar).findByRole('link', { name: 'Verifications, 3 waiting' })).toHaveAttribute('href', '/admin/verifications')

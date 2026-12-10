@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { SlowServerHint } from '@/components/ui/SlowServerHint'
 import { wakeServer } from '@/lib/api'
+import { ADMIN_LOGIN_URL, leaveTo } from '@/lib/sites'
 
 export function LoginPage() {
   useEffect(wakeServer, [])
@@ -34,6 +35,11 @@ export function LoginPage() {
   const mutation = useMutation({
     mutationFn: (values: LoginValues) => authApi.login(values),
     onSuccess: ({ data }) => {
+      // Admins work in the separate admin console: no admin session on the public site.
+      if (data.user.role === 'admin') {
+        leaveTo(ADMIN_LOGIN_URL)
+        return
+      }
       setAuth(data.user, data.accessToken, data.refreshToken)
       navigate(routeForUser(data.user, fromState(location.state)), { replace: true })
     },
