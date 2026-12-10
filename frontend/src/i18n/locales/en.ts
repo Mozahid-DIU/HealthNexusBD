@@ -75,6 +75,7 @@ export const en = {
     listen: 'Start speaking',
     stop: 'Stop listening',
     listening: 'Listening…',
+    listeningHint: 'Take your time. I send it when you pause, or tap the microphone when you are done.',
     tapToSpeak: 'Tap the microphone and speak',
     typeOnly: 'Voice isn’t available here yet. Please type instead.',
     thinking: 'Working it out…',

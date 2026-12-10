@@ -77,6 +77,7 @@ export const bn: CoreMessages = {
     listen: 'বলা শুরু করুন',
     stop: 'শোনা বন্ধ করুন',
     listening: 'শুনছি…',
+    listeningHint: 'ধীরে বলুন। একটু থামলে পাঠিয়ে দেব, অথবা শেষ হলে মাইকে চাপ দিন।',
     tapToSpeak: 'মাইকে চাপ দিয়ে বলুন',
     typeOnly: 'এখানে এখনো কথা বলা যাচ্ছে না। লিখে বলুন।',
     thinking: 'বুঝে নিচ্ছি…',

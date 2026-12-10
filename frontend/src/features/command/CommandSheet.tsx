@@ -214,6 +214,7 @@ export function CommandSheet({ open, onClose, role, listenOnOpen }: CommandSheet
             {run.isPending && <LoaderCircle aria-hidden className="h-4 w-4 text-brand motion-safe:animate-spin" />}
             {status}
           </p>
+          {speech.listening && <p className="text-xs text-slate">{t('command.listeningHint')}</p>}
           {speech.error && !speech.listening && !run.isPending && text === '' && (
             <p role="alert" className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
               {t(SPEECH_ERROR[speech.error])}

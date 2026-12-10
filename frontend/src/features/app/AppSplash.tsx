@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
-const SHOW_MS = 1300
+/** Just long enough to read; the app loads underneath the whole time. */
+const SHOW_MS = 600
 
 /** The app's opening screen: logo and name for a moment, then the app fades in. */
 export function AppSplash({ children }: { children: ReactNode }) {

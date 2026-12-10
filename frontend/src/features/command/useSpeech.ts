@@ -12,6 +12,7 @@ interface WebRecognition {
   onresult: ((e: { resultIndex: number; results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal: boolean }> }) => void) | null
   onerror: ((e: { error: string }) => void) | null
   onend: (() => void) | null
+  onspeechstart: (() => void) | null
   start: () => void
   stop: () => void
   abort: () => void
@@ -28,8 +29,14 @@ const hasNativeSpeech = () => Capacitor.isNativePlatform() && Capacitor.isPlugin
 
 const LOCALE: Record<Language, string> = { bn: 'bn-BD', en: 'en-US' }
 
-/** The phone stops listening by itself after a pause; this caps a long or stuck session. */
-export const NATIVE_LISTEN_MS = 12_000
+/**
+ * Recognisers stop at the first short pause, which cut people off mid-sentence. So after
+ * each piece we listen again, and only finish once they stay quiet this long (or tap the
+ * mic). The pieces are joined into one sentence.
+ */
+export const QUIET_MS = 2_500
+/** A whole turn never listens longer than this. */
+export const NATIVE_LISTEN_MS = 30_000
 const NATIVE_GRACE_MS = 4_000
 
 /** The Android recogniser's error text → what we tell the person. */
@@ -38,6 +45,11 @@ export function nativeError(err: unknown): SpeechError {
   if (/permission/i.test(message)) return 'denied'
   if (/no match|no speech|speech timeout/i.test(message)) return 'no-speech'
   return 'failed'
+}
+
+function webError(code: string): SpeechError {
+  if (code === 'not-allowed' || code === 'service-not-allowed') return 'denied'
+  return code === 'no-speech' ? 'no-speech' : 'failed'
 }
 
 /**
@@ -63,23 +75,46 @@ export function useSpeech(lang: Language, onFinal: (text: string) => void) {
   const startWeb = useCallback(() => {
     const Ctor = webRecognition()
     if (!Ctor) return
-    const rec = new Ctor()
-    rec.lang = LOCALE[lang]
-    rec.interimResults = true
-    rec.continuous = false
-    rec.maxAlternatives = 1
-    let text = ''
-    rec.onresult = (e) => {
-      text = Array.from(e.results, (r) => r[0]?.transcript ?? '').join(' ')
-      setHeard(text)
+    const parts: string[] = []
+    const deadline = Date.now() + NATIVE_LISTEN_MS
+    let done = false
+    let current: WebRecognition | null = null
+    let quiet: number | undefined
+
+    const end = () => {
+      done = true
+      window.clearTimeout(quiet)
+      current?.stop()
     }
-    rec.onerror = (e) => {
-      setError(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'denied' : e.error === 'no-speech' ? 'no-speech' : 'failed')
-      text = ''
+    const listen = () => {
+      const rec = new Ctor()
+      rec.lang = LOCALE[lang]
+      rec.interimResults = true
+      rec.continuous = false
+      rec.maxAlternatives = 1
+      let piece = ''
+      rec.onspeechstart = () => window.clearTimeout(quiet)
+      rec.onresult = (e) => {
+        window.clearTimeout(quiet)
+        piece = Array.from(e.results, (r) => r[0]?.transcript ?? '').join(' ').trim()
+        setHeard([...parts, piece].join(' '))
+      }
+      // Once something was heard, a later "no speech" just means they finished.
+      rec.onerror = (e) => {
+        if (!parts.length && !piece) setError(webError(e.error))
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') done = true
+      }
+      rec.onend = () => {
+        if (piece) parts.push(piece)
+        if (done || !piece || Date.now() >= deadline) return finish(parts.join(' '))
+        listen() // they may only be pausing: keep listening for a moment
+        quiet = window.setTimeout(end, QUIET_MS)
+      }
+      current = rec
+      rec.start()
     }
-    rec.onend = () => finish(text)
-    stopRef.current = () => rec.stop()
-    rec.start()
+    stopRef.current = end
+    listen()
   }, [finish, lang])
 
   const startNative = useCallback(async () => {
@@ -90,27 +125,41 @@ export function useSpeech(lang: Language, onFinal: (text: string) => void) {
       setListening(false)
       return
     }
-    // Without partial results, start() settles once with the whole sentence, or rejects on
-    // an error. (With partial results the plugin resolves at once, reports "stopped" before
-    // the final words and stays silent on errors, so the sentence was lost.)
+    const parts: string[] = []
+    const deadline = Date.now() + NATIVE_LISTEN_MS
+    let done = false
+    let quiet: number | undefined
     // stop() makes the recogniser finish early; its own promise never settles, so not awaited.
-    stopRef.current = () => void SpeechRecognition.stop()
-    const autoStop = window.setTimeout(() => void SpeechRecognition.stop(), NATIVE_LISTEN_MS)
-    // Some recognisers never answer at all: give up rather than stay stuck "listening".
-    const giveUp = new Promise<{ matches?: string[] }>((resolve) => window.setTimeout(() => resolve({}), NATIVE_LISTEN_MS + NATIVE_GRACE_MS))
+    const end = () => {
+      done = true
+      window.clearTimeout(quiet)
+      void SpeechRecognition.stop()
+    }
+    stopRef.current = end
+    const speaking = await SpeechRecognition.addListener('listeningState', ({ status }) => {
+      if (status === 'started') window.clearTimeout(quiet)
+    })
     try {
-      const result = await Promise.race([
-        SpeechRecognition.start({ language: LOCALE[lang], maxResults: 1, partialResults: false, popup: false }),
-        giveUp,
-      ])
-      const text = result.matches?.[0]?.trim() ?? ''
+      while (!done) {
+        // After a piece, wait a moment for more words before calling it finished.
+        if (parts.length) quiet = window.setTimeout(end, QUIET_MS)
+        const piece = await nativePiece(SpeechRecognition, lang, deadline, parts.length > 0, end)
+        window.clearTimeout(quiet)
+        if (piece) {
+          parts.push(piece)
+          setHeard(parts.join(' '))
+        }
+        if (!piece || Date.now() >= deadline) break
+      }
+      const text = parts.join(' ')
       if (!text) setError('no-speech')
       finish(text)
     } catch (err) {
       setError(nativeError(err))
       setListening(false)
     } finally {
-      window.clearTimeout(autoStop)
+      window.clearTimeout(quiet)
+      void speaking.remove()
     }
   }, [finish, lang])
 
@@ -137,4 +186,37 @@ export function useSpeech(lang: Language, onFinal: (text: string) => void) {
   useEffect(() => () => stopRef.current(), [])
 
   return { supported, listening, heard, error, start, stop }
+}
+
+type NativeSpeech = (typeof import('@capacitor-community/speech-recognition'))['SpeechRecognition']
+
+/**
+ * One stretch of speech from the phone, up to its own pause. Without partial results,
+ * start() settles once with the words, or rejects on an error. (With partial results the
+ * plugin resolves at once, reports "stopped" before the final words and stays silent on
+ * errors.) A recogniser that never answers is given up on rather than left "listening".
+ * When earlier pieces exist, an error here only means they stopped talking: return ''.
+ */
+async function nativePiece(
+  speech: NativeSpeech,
+  lang: Language,
+  deadline: number,
+  hasEarlier: boolean,
+  end: () => void,
+): Promise<string> {
+  const left = Math.max(deadline - Date.now(), 0)
+  const autoStop = window.setTimeout(end, left)
+  const giveUp = new Promise<{ matches?: string[] }>((resolve) => window.setTimeout(() => resolve({}), left + NATIVE_GRACE_MS))
+  try {
+    const result = await Promise.race([
+      speech.start({ language: LOCALE[lang], maxResults: 1, partialResults: false, popup: false }),
+      giveUp,
+    ])
+    return result.matches?.[0]?.trim() ?? ''
+  } catch (err) {
+    if (hasEarlier) return ''
+    throw err
+  } finally {
+    window.clearTimeout(autoStop)
+  }
 }

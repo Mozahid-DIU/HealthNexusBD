@@ -213,6 +213,22 @@ describe('POST /api/auth/login', () => {
   })
 })
 
+describe('password hashing cost', () => {
+  it('upgrades an old cost-12 hash on sign-in, and the password still works', async () => {
+    const { user } = await createPatient()
+    const bcrypt = (await import('bcryptjs')).default
+    await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(TEST_PASSWORD, 12) } })
+    const login = () => request(app).post('/api/auth/login').send({ identifier: user.email, password: TEST_PASSWORD })
+
+    expect((await login()).status).toBe(200)
+    await vi.waitFor(async () => {
+      const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
+      expect(bcrypt.getRounds(passwordHash)).toBe(10)
+    })
+    expect((await login()).status).toBe(200)
+  })
+})
+
 describe('password reset', () => {
   const forgot = (identifier: string) => request(app).post('/api/auth/forgot-password').send({ identifier })
   const reset = (identifier: string, code: string, newPassword = 'Brand@New1') =>

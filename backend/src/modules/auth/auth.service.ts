@@ -1,7 +1,7 @@
 import { Prisma, type User } from '@prisma/client'
 import { prisma } from '../../config/prisma.ts'
 import { env } from '../../config/env.ts'
-import { hashPassword, verifyPassword } from '../../utils/password.ts'
+import { hashPassword, needsRehash, verifyPassword } from '../../utils/password.ts'
 import { signAccessToken, signRefreshToken, verifyRefreshToken } from '../../utils/jwt.ts'
 import { generateUhid } from '../../utils/uhid.ts'
 import { generateOtpCode, hashOtp, verifyOtp } from '../../utils/otp.ts'
@@ -221,10 +221,23 @@ export async function login(input: LoginInput, ipAddress?: string) {
   }
 
   const tokens = issueTokens(user)
-  await writeAudit({ actorUserId: user.id, action: 'login', ipAddress: ipAddress ?? null })
-
-  const profile = await getProfile(user.id)
+  const [profile] = await Promise.all([
+    getProfile(user.id),
+    writeAudit({ actorUserId: user.id, action: 'login', ipAddress: ipAddress ?? null }),
+  ])
+  if (needsRehash(user.passwordHash)) void upgradePasswordHash(user.id, user.passwordHash, password)
   return { user: profile, ...tokens }
+}
+
+/** Re-hash an old password hash at today's cost, after answering (never slows sign-in). */
+async function upgradePasswordHash(userId: string, oldHash: string, password: string): Promise<void> {
+  try {
+    const passwordHash = await hashPassword(password)
+    // Only if the password was not changed meanwhile (e.g. a reset from another device).
+    await prisma.user.updateMany({ where: { id: userId, passwordHash: oldHash }, data: { passwordHash } })
+  } catch (err) {
+    logger.error({ err, userId }, 'Password hash upgrade failed')
+  }
 }
 
 export async function refresh(refreshToken: string) {
