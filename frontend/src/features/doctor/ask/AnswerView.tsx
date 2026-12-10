@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { FlaskConical, Info, Pill, SearchX, Stethoscope, UserRound } from 'lucide-react'
 import type { TranslationKey } from '@/i18n'
 import { useLanguage } from '@/i18n/useLanguage'
-import { formatDate } from '@/lib/format'
+import { formatDate, formatNumber } from '@/lib/format'
 import type { ChartAnswer, ChartCitation, ChartSourceKind } from '../types'
 
 export type ChartTabTarget = 'records' | 'labs'
@@ -20,6 +20,7 @@ const sourceId = (entryId: string, n: number) => `${entryId}-source-${n}`
 /** The answer text, with each "[n]" shown as a small button that brings its source into view. */
 function AnswerText({ text, entryId, onCite }: { text: string; entryId: string; onCite: (n: number) => void }) {
   const { t } = useTranslation()
+  const lang = useLanguage()
   const lines = text.split('\n').map((l) => l.trim()).filter(Boolean)
   const render = (line: string): ReactNode[] =>
     line.split(/(\[\d{1,2}\])/).map((part, i) => {
@@ -31,11 +32,11 @@ function AnswerText({ text, entryId, onCite }: { text: string; entryId: string; 
           key={i}
           type="button"
           onClick={() => onCite(n)}
-          aria-label={t('doctor.ask.sourceLabel', { n })}
+          aria-label={t('doctor.ask.sourceLabel', { n: formatNumber(n, lang) })}
           aria-controls={sourceId(entryId, n)}
           className="mx-0.5 inline-flex h-4.5 min-w-4.5 -translate-y-0.5 items-center justify-center rounded bg-brand/10 px-1 align-middle text-[10.5px] font-bold text-brand transition hover:bg-brand hover:text-white focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand"
         >
-          {n}
+          {formatNumber(n, lang)}
         </button>
       )
     })
@@ -83,7 +84,7 @@ function SourceCard({
       className={`rounded-xl border bg-white px-3.5 py-3 outline-none transition ${highlighted ? 'border-brand ring-4 ring-brand/10' : 'border-line'}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="flex h-5 min-w-5 items-center justify-center rounded bg-brand/10 px-1 text-[11px] font-bold text-brand">{citation.n}</span>
+        <span className="flex h-5 min-w-5 items-center justify-center rounded bg-brand/10 px-1 text-[11px] font-bold text-brand">{formatNumber(citation.n, lang)}</span>
         <Icon aria-hidden className="h-4 w-4 text-slate" />
         <span className="text-sm font-semibold text-ink">{citation.kind === 'profile' ? t(label) : citation.title}</span>
         <span className="text-xs text-slate">

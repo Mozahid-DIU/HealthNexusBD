@@ -65,7 +65,12 @@ describe('routing & guards', () => {
     await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(`${ADMIN_URL}/admin/users?q=rahim`, { replace: true }))
   })
 
-  it('opens the admin console instead of an admin session on the main site', async () => {
+  it('sends a signed-out visitor on an unknown console page to the admin sign-in', async () => {
+    const { router } = renderRoutes(adminRoutes, '/admin/no-such-page')
+    await waitFor(() => expect(router.state.location.pathname).toBe('/admin/login'))
+  })
+
+  it('points an admin to the admin console instead of starting a session on the main site', async () => {
     const admin = makeUser('admin')
     vi.stubGlobal(
       'fetch',
@@ -77,7 +82,9 @@ describe('routing & guards', () => {
     await userEvent.type(screen.getByLabelText('Password'), 'Demo@1234')
     await userEvent.click(screen.getByRole('button', { name: 'Log in' }))
 
-    await waitFor(() => expect(leaveTo).toHaveBeenCalledWith(ADMIN_LOGIN_URL))
+    expect(await screen.findByText('Admins sign in on the admin console.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open the admin console' })).toHaveAttribute('href', ADMIN_LOGIN_URL)
+    expect(leaveTo).not.toHaveBeenCalled()
     expect(useAuthStore.getState().accessToken).toBeNull()
   })
 

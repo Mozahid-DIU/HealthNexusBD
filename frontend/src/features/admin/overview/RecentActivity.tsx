@@ -56,7 +56,8 @@ export function RecentActivity() {
         <ol className="relative space-y-4 before:absolute before:bottom-2 before:left-3.75 before:top-2 before:w-px before:bg-line">
           {feed.data.data.map((row) => {
             const { icon: Icon, tint } = ICONS[row.action]
-            const { text } = describeAudit(row, t)
+            const { text, target } = describeAudit(row, t)
+            const affected = target ?? (row.patient && `→ ${row.patient.fullName}`)
             return (
               <li key={row.id} className="relative flex gap-3">
                 <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full ring-4 ring-white ${tint}`}>
@@ -66,8 +67,8 @@ export function RecentActivity() {
                   <p className="text-sm font-semibold text-ink">{text}</p>
                   <p className="truncate text-xs text-slate">
                     {actorContact(row.actor)} · {t(`roles.${row.actor.role}`)}
-                    {row.patient && ` → ${row.patient.fullName}`}
                   </p>
+                  {affected && <p className="wrap-break-word text-xs font-medium text-body">{affected}</p>}
                 </div>
                 <time dateTime={row.createdAt} title={formatDateTime(row.createdAt, lang)} className="shrink-0 text-xs text-faint">
                   {formatRelative(row.createdAt, lang)}

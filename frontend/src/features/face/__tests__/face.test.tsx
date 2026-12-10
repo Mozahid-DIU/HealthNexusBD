@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { renderPage } from '@/test/render'
 import { envelope, mockApi } from '@/test/mockApi'
@@ -23,7 +23,7 @@ describe('Emergency face ID (patient)', () => {
 
     const turnOn = screen.getByRole('button', { name: 'Turn on face ID' })
     expect(turnOn).toBeDisabled()
-    expect(screen.getByText(/Your photo never leaves this phone/)).toBeInTheDocument()
+    expect(screen.getByText(/Your photo never leaves this device/)).toBeInTheDocument()
     await userEvent.click(screen.getByLabelText(/I want doctors to be able to find me/))
     await userEvent.click(turnOn)
     await userEvent.click(screen.getByRole('button', { name: 'Save my face' }))
@@ -33,11 +33,20 @@ describe('Emergency face ID (patient)', () => {
     expect(await screen.findByRole('button', { name: 'Turn on face ID' })).toBeInTheDocument()
   })
 
-  it('turns off and deletes when on', async () => {
+  it('turns off and deletes when on, only after the patient confirms', async () => {
     const { calls } = mockApi({ 'DELETE /patient/face': { body: envelope({ faceEnrolled: false }) } })
     renderPage(<FaceIdCard enrolled />)
+    const deletes = () => calls.filter((c) => c.method === 'DELETE' && c.path === '/patient/face')
+
     await userEvent.click(screen.getByRole('button', { name: 'Turn off and delete' }))
-    await vi.waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.path === '/patient/face')).toBe(true))
+    const dialog = await screen.findByRole('dialog', { name: 'Turn off face ID?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(deletes()).toHaveLength(0)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Turn off and delete' }))
+    const again = await screen.findByRole('dialog', { name: 'Turn off face ID?' })
+    await userEvent.click(within(again).getByRole('button', { name: 'Turn off and delete' }))
+    await vi.waitFor(() => expect(deletes()).toHaveLength(1))
   })
 })
 

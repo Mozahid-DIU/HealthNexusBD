@@ -74,7 +74,7 @@ export function Tooltip({
       className="pointer-events-none absolute top-2 z-10 min-w-40 max-w-[calc(100%-8px)] rounded-xl bg-white px-3.5 py-2.5 text-sm shadow-[0_10px_30px_rgba(15,27,45,0.16)] ring-1 ring-line"
       style={{ left }}
     >
-      <p className="mb-1.5 text-xs font-semibold text-faint">{formatDay(date, lang)}</p>
+      <p className="mb-1.5 text-xs font-semibold text-slate">{formatDay(date, lang)}</p>
       <ul className="space-y-1">
         {rows.map((r) => (
           <li key={r.key} className="flex items-center gap-2">

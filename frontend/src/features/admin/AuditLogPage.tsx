@@ -39,10 +39,11 @@ function When({ at }: { at: string }) {
 
 function What({ row }: { row: AuditRow }) {
   const { t } = useTranslation()
-  const { text, reason } = describeAudit(row, t)
+  const { text, reason, target } = describeAudit(row, t)
   return (
-    <div>
+    <div className="min-w-0">
       <p className="font-semibold text-ink">{text}</p>
+      {target && <p className="wrap-break-word text-sm text-body">{target}</p>}
       {reason && <p className="text-xs text-slate">{t('admin.audit.reason', { reason })}</p>}
     </div>
   )

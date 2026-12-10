@@ -75,7 +75,8 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label={t('common.close')}
-              className="-mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-surface-soft hover:text-ink focus-visible:outline-2 focus-visible:outline-brand"
+              // A 44px touch area around the small button.
+              className="relative -mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-faint transition hover:bg-surface-soft hover:text-ink after:absolute after:-inset-1.5 after:content-[''] focus-visible:outline-2 focus-visible:outline-brand"
             >
               <X aria-hidden className="h-4 w-4" />
             </button>

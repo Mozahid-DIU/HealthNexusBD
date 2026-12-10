@@ -12,6 +12,7 @@ import { formatDate } from '@/lib/format'
 import { patientApi, patientKeys } from './api'
 import { asList } from './text'
 import { PrescriptionCard, SideEffectsList, sideEffectEntries } from '@/features/clinical/ClinicalViews'
+import { ExplainLink } from './assistant/ExplainLink'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -51,14 +52,16 @@ export function RecordDetailPage() {
     )
   }
   if (record.isError) {
+    // A missing record will not appear on a retry: say so, and leave only the way back.
+    const notFound = 'status' in record.error && record.error.status === 404
     return (
       <>
         {back}
         <Card>
           <ErrorState
             error={record.error}
-            title={'status' in record.error && record.error.status === 404 ? t('patient.record.notFound') : undefined}
-            onRetry={() => void record.refetch()}
+            title={notFound ? t('patient.record.notFound') : undefined}
+            onRetry={notFound ? undefined : () => void record.refetch()}
           />
         </Card>
       </>
@@ -77,7 +80,10 @@ export function RecordDetailPage() {
   return (
     <>
       {back}
-      <PageHeader title={r.diagnosis ?? t('patient.records.untitled')} />
+      <PageHeader
+        title={r.diagnosis ?? t('patient.records.untitled')}
+        actions={<ExplainLink attachment={{ kind: 'record', id: r.id, title: r.diagnosis ?? t('patient.records.untitled') }} />}
+      />
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-6">

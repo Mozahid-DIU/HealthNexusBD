@@ -169,7 +169,7 @@ function EmergencyCard({ row }: { row: EmergencyRow }) {
 
       {row.review ? (
         <p className="mt-3 text-xs text-slate">
-          {formatDateTime(row.review.at, lang)}
+          {t('admin.emergency.reviewedOn', { time: formatDateTime(row.review.at, lang) })}
           {row.review.note && <span className="text-body"> · {row.review.note}</span>}
         </p>
       ) : (

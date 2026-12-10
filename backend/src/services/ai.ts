@@ -185,6 +185,25 @@ export function deidentifyNote(text: string, names: string[] = []): string {
   return out
 }
 
+/**
+ * The summaries must not invent facts: a doctor reads them as the record. A model asked for a
+ * "clinical summary" tends to fill gaps ("a non-smoking individual", "no family history"), so
+ * both prompts say plainly that only what is written below may be stated.
+ */
+const FACTS_ONLY = [
+  'Rules for "summary" and every alert:',
+  '- State ONLY facts written in the case below. Never infer or assume anything that is not written there:',
+  '  no lifestyle (smoking, alcohol, diet, exercise, occupation), no family or social history, no past history,',
+  '  no examination findings, test results, vital signs or severity, unless the case states them.',
+  '- Never state a negative (e.g. "non-smoker", "no fever", "no family history") unless the case states it.',
+  '  "none known" / "none recorded" / "none" below mean only that nothing is on record: you may say',
+  '  "no known allergies" or leave it out, but never turn it into a stronger claim.',
+  '- If something useful is not recorded, you may say it is not recorded; do not guess it.',
+  '- Safety alerts are the one place for clinical reasoning: DO warn about an interaction, a duplicate',
+  '  medicine or an allergy conflict between items that ARE listed below (name both items). Reasoning about',
+  '  listed items is required; inventing items that are not listed is not allowed.',
+]
+
 function buildSummaryPrompt(ctx: SummaryContext): string {
   return [
     'You are a clinical assistant. From the DE-IDENTIFIED case below, return STRICT JSON only',
@@ -196,12 +215,13 @@ function buildSummaryPrompt(ctx: SummaryContext): string {
     '"en": {"common": [...], "serious": [...], "advice": "..."}, "bn": the same keys written in simple Bangla}.',
     '"common" = frequent, usually mild effects; "serious" = signs that need a doctor straight away;',
     '"advice" = one short practical tip. At most 4 short items per list. Never suggest changing the dose).',
+    ...FACTS_ONLY,
     '',
     `Diagnosis: ${ctx.diagnosis ?? 'not specified'}`,
     `Symptoms: ${ctx.symptoms.join(', ') || 'none recorded'}`,
-    `Medications: ${ctx.medications.join(', ') || 'none'}`,
-    `Known allergies: ${ctx.allergies.join(', ') || 'none'}`,
-    `Chronic conditions: ${ctx.chronic.join(', ') || 'none'}`,
+    `Medications: ${ctx.medications.join(', ') || 'none prescribed'}`,
+    `Known allergies: ${ctx.allergies.join(', ') || 'none known'}`,
+    `Chronic conditions: ${ctx.chronic.join(', ') || 'none recorded'}`,
     // The caller already removed the patient's name; this catches any ID pattern left.
     `Clinical note: ${deidentifyNote(ctx.content)}`,
   ].join('\n')
@@ -221,10 +241,11 @@ function buildOverviewPrompt(ctx: OverviewContext): string {
     'medicines, and anything the doctor should watch for),',
     '"alerts" (array of short safety warnings: allergy conflicts with current medicines, drug interactions,',
     'worrying patterns; may be empty). Do not diagnose or prescribe.',
+    ...FACTS_ONLY,
     '',
     `Age: ${ctx.age ?? 'unknown'}; sex: ${ctx.gender ?? 'unknown'}`,
-    `Known allergies: ${ctx.allergies.join(', ') || 'none'}`,
-    `Chronic conditions: ${ctx.chronic.join(', ') || 'none'}`,
+    `Known allergies: ${ctx.allergies.join(', ') || 'none known'}`,
+    `Chronic conditions: ${ctx.chronic.join(', ') || 'none recorded'}`,
     `Medicines prescribed in the last 90 days: ${ctx.currentMedications.join(', ') || 'none'}`,
     `Visits (${ctx.totalVisits} in total, newest first):`,
     ...(visits.length ? visits : ['- none']),

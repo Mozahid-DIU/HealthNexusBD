@@ -33,13 +33,18 @@ export function ConsentGate({ onAccept }: { onAccept: () => void }) {
           </li>
         ))}
       </ul>
-      <label htmlFor={checkId} className="mt-6 flex cursor-pointer items-start gap-3 text-sm font-semibold text-ink">
+      <label
+        htmlFor={checkId}
+        className={`mt-6 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-sm font-semibold text-ink transition hover:border-brand/40 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand ${
+          checked ? 'border-brand/40 bg-brand/5' : 'border-line bg-white'
+        }`}
+      >
         <input
           id={checkId}
           type="checkbox"
           checked={checked}
           onChange={(e) => setChecked(e.target.checked)}
-          className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+          className="h-5 w-5 shrink-0 accent-brand focus-visible:outline-none"
         />
         {t('patient.assistant.consentCheck')}
       </label>

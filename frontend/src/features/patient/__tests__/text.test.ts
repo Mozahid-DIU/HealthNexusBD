@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { i18n } from '@/i18n'
-import { auditDescription, minutesLeft, notificationText } from '../text'
+import { auditDescription, maskedPhone, minutesLeft, notificationText } from '../text'
 import type { AuditEntry, PatientNotification } from '../types'
 
 const notice = (over: Partial<PatientNotification>): PatientNotification => ({
@@ -78,5 +78,18 @@ describe('minutesLeft', () => {
     expect(minutesLeft('2026-11-10T10:00:30Z', now)).toBe(1)
     expect(minutesLeft('2026-11-10T09:59:00Z', now)).toBe(0)
     expect(minutesLeft('garbage', now)).toBe(0)
+  })
+})
+
+describe('maskedPhone', () => {
+  it('keeps only the operator prefix and the last two digits', () => {
+    expect(maskedPhone('01810000007', 'en')).toBe('018…07')
+    expect(maskedPhone('01810000007', 'bn')).toBe('০১৮…০৭')
+  })
+
+  it('returns null for anything that is not a full Bangladeshi mobile', () => {
+    expect(maskedPhone('12345', 'en')).toBeNull()
+    expect(maskedPhone(undefined, 'en')).toBeNull()
+    expect(maskedPhone('', 'bn')).toBeNull()
   })
 })

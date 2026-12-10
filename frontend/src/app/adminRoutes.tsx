@@ -1,6 +1,6 @@
 import { Navigate } from 'react-router-dom'
 import type { RouteObject } from 'react-router-dom'
-import { GuestOnly } from './guards'
+import { GuestOnly, RequireRole } from './guards'
 import { NotFoundPage, RouteError } from './ErrorPages'
 import { RootLayout, RouteLoading } from './RootLayout'
 import { areaPage, forgotPasswordPage, roleSection } from './routeParts'
@@ -35,6 +35,8 @@ export const adminRoutes: RouteObject[] = [
       { path: '/login', element: <Navigate to="/admin/login" replace /> },
       { path: '/forgot-password', lazy: forgotPasswordPage },
       roleSection('admin', ADMIN_PAGES),
+      // An unknown console page: signed-out visitors go to the sign-in, admins see the 404.
+      { path: '/admin/*', element: <RequireRole role="admin" />, children: [{ path: '*', element: <NotFoundPage /> }] },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type DragEvent } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type DragEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { FileText, FileUp, X } from 'lucide-react'
 import { useLanguage } from '@/i18n/useLanguage'
@@ -25,8 +25,19 @@ function useBlockStrayDrops() {
   }, [])
 }
 
+/** Phones and tablets (a touch screen, or a narrow window) cannot drag a file in. */
+const NO_DRAG_QUERY = '(pointer: coarse), (max-width: 639px)'
+function subscribeNoDrag(onChange: () => void) {
+  if (typeof window.matchMedia !== 'function') return () => {}
+  const query = window.matchMedia(NO_DRAG_QUERY)
+  query.addEventListener?.('change', onChange)
+  return () => query.removeEventListener?.('change', onChange)
+}
+const canDrag = () => typeof window.matchMedia !== 'function' || !window.matchMedia(NO_DRAG_QUERY).matches
+const useCanDrag = () => useSyncExternalStore(subscribeNoDrag, canDrag, () => true)
+
 /**
- * Drag a PDF in or choose one. The file is checked on the spot (type, size and its real
+ * Drag a PDF in or choose one (on a phone, only "choose": there is nothing to drag). The file is checked on the spot (type, size and its real
  * first bytes), so a wrong file is caught before any upload starts. Keyboard focus stays
  * on the control (Remove after choosing, the picker after removing) and the choice is
  * announced to screen readers.
@@ -45,6 +56,7 @@ export function PdfDropzone({ file, onChange, disabled = false }: PdfDropzonePro
   const dragDepth = useRef(0)
   const [problem, setProblem] = useState<PdfProblem | null>(null)
   const [dragging, setDragging] = useState(false)
+  const dragOffered = useCanDrag()
   useBlockStrayDrops()
 
   // Move focus once the element that should hold it exists.
@@ -140,11 +152,17 @@ export function PdfDropzone({ file, onChange, disabled = false }: PdfDropzonePro
         >
           <FileUp aria-hidden className="h-6 w-6" />
         </span>
-        <span className="text-sm font-bold text-ink">{dragging ? t('files.dropActive') : t('files.dropTitle')}</span>
-        <span className="my-1 text-xs text-faint">{t('files.dropOr')}</span>
-        <span className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand shadow-card ring-1 ring-line">
-          {t('files.browse')}
-        </span>
+        {dragOffered ? (
+          <>
+            <span className="text-sm font-bold text-ink">{dragging ? t('files.dropActive') : t('files.dropTitle')}</span>
+            <span className="my-1 text-xs text-faint">{t('files.dropOr')}</span>
+            <span className="rounded-xl bg-white px-4 py-2 text-sm font-semibold text-brand shadow-card ring-1 ring-line">
+              {t('files.browse')}
+            </span>
+          </>
+        ) : (
+          <span className="rounded-xl bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-brand">{t('files.browse')}</span>
+        )}
         <span id={hintId} className="mt-3 text-xs text-slate">
           {t('files.dropHint', { max })}
         </span>

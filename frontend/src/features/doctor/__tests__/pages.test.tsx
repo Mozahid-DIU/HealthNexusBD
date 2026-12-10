@@ -204,7 +204,7 @@ describe('consent flow', () => {
     expect(await screen.findByText(/The code is 482913/)).toBeInTheDocument()
     await userEvent.click(screen.getByLabelText('6-digit consent code 1'))
     await userEvent.keyboard('000000')
-    expect(await screen.findByText('That code is not correct. 4 attempt(s) left.')).toBeInTheDocument()
+    expect(await screen.findByText('That code is not correct. 4 attempts left.')).toBeInTheDocument()
     expect(screen.getByLabelText('6-digit consent code 1')).toHaveValue('')
     // Ready to type again without reaching for the mouse.
     await waitFor(() => expect(screen.getByLabelText('6-digit consent code 1')).toHaveFocus())
@@ -289,7 +289,8 @@ describe('patient chart', () => {
     renderRoutes(routes, '/doctor/patients/p1')
 
     await userEvent.click(await screen.findByRole('button', { name: /Type 1 Diabetes Mellitus/ }))
-    expect(screen.getByText('Insulin Glargine')).toBeInTheDocument()
+    // Each medicine shows twice: a card on phones, a table row on larger screens.
+    expect(screen.getAllByText('Insulin Glargine').length).toBeGreaterThan(0)
     expect(screen.getByText('HbA1c')).toBeInTheDocument()
   })
 
@@ -780,5 +781,76 @@ describe('emergency access', () => {
     renderRoutes(routes, '/doctor/patients')
 
     expect(await screen.findByText('Emergency')).toBeInTheDocument()
+  })
+})
+
+describe('fewer clicks for busy doctors', () => {
+  it('shows the age (never the date of birth) with the search result', async () => {
+    backend({ 'GET /doctor/search': { body: envelope({ ...SEARCH, age: 26 }) } })
+    renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+    const result = await screen.findByRole('region', { name: 'Nasrin Akter' })
+    expect(within(result).getByText('26 yrs')).toBeInTheDocument()
+  })
+
+  it('hides the last result as soon as the search box no longer names that patient', async () => {
+    backend()
+    renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+    await screen.findByRole('region', { name: 'Nasrin Akter' })
+
+    const box = screen.getByLabelText('UHID or mobile number')
+    await userEvent.clear(box)
+    await userEvent.type(box, 'BD-2026-0')
+    expect(screen.queryByRole('region', { name: 'Nasrin Akter' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Send consent code' })).not.toBeInTheDocument()
+  })
+
+  it('lets the doctor go back from the code step to another patient', async () => {
+    backend()
+    const { router } = renderRoutes(routes, '/doctor/find?q=BD-2026-01240')
+    await userEvent.click(await screen.findByRole('button', { name: 'Send consent code' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change patient' }))
+
+    await waitFor(() => expect(router.state.location.search).toBe(''))
+    expect(screen.getByLabelText('UHID or mobile number')).toHaveValue('')
+    expect(screen.queryByLabelText('6-digit consent code 1')).not.toBeInTheDocument()
+  })
+
+  it('opens the visit form from the chart header', async () => {
+    backend()
+    const { router } = renderRoutes(routes, '/doctor/patients/p1')
+    await userEvent.click(await screen.findByRole('button', { name: 'New visit' }))
+
+    await waitFor(() => expect(router.state.location.search).toBe('?tab=visit'))
+    expect(await screen.findByLabelText('Diagnosis')).toBeInTheDocument()
+  })
+
+  it('offers no "New visit" button under read-only emergency access', async () => {
+    backend({ 'GET /doctor/patients/p1': { body: envelope({ ...PROFILE, accessKind: 'emergency' }) } })
+    renderRoutes(routes, '/doctor/patients/p1')
+    await screen.findByText('Emergency access: read-only')
+    expect(screen.queryByRole('button', { name: 'New visit' })).not.toBeInTheDocument()
+  })
+
+  it('says in Bangla that the AI overview is written in English', async () => {
+    await i18n.changeLanguage('bn')
+    backend()
+    renderRoutes(routes, '/doctor/patients/p1')
+    expect(await screen.findByText('ইংরেজি সারাংশ')).toBeInTheDocument()
+  })
+
+  it('numbers answer sources in Bangla digits in Bangla', async () => {
+    await i18n.changeLanguage('bn')
+    const answer = {
+      mode: 'ai',
+      found: true,
+      answer: 'মেটফরমিন চলছে [1]।',
+      citations: [{ n: 1, kind: 'prescription', sourceId: 'rx1', recordId: 'r1', date: '2026-12-01T10:00:00Z', title: 'Type 2 Diabetes', excerpt: 'Medicines: Metformin, 500mg, BD.' }],
+    }
+    backend({ 'POST /doctor/patients/p1/ask': { body: envelope(answer) } })
+    renderRoutes(routes, '/doctor/patients/p1/ask')
+    await userEvent.type(await screen.findByLabelText('আপনার প্রশ্ন'), 'ডায়াবেটিসের ওষুধ?{Enter}')
+
+    const marker = await screen.findByRole('button', { name: 'উৎস ১' })
+    expect(marker).toHaveTextContent('১')
   })
 })

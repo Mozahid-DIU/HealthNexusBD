@@ -13,6 +13,7 @@ import { formatDate, formatNumber } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { patientApi, patientKeys } from './api'
 import { PhoneVerifyBanner } from './PhoneVerifyBanner'
+import { ProfileSetupCard } from './ProfileSetupCard'
 
 interface StatProps {
   to: string
@@ -93,7 +94,10 @@ export function PatientHome() {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
         {user?.patient?.uhid && (
-          <UhidCard uhid={user.patient.uhid} holder={user.patient.fullName} bloodGroup={user.patient.bloodGroup} />
+          <div>
+            <UhidCard uhid={user.patient.uhid} holder={user.patient.fullName} bloodGroup={user.patient.bloodGroup} />
+            <p className="mt-2 px-1 text-xs text-slate">{t('patient.home.uhidHint')}</p>
+          </div>
         )}
         <div className="grid grid-cols-2 gap-3 sm:gap-4">
           <Stat
@@ -123,6 +127,8 @@ export function PatientHome() {
           />
         </div>
       </div>
+
+      <ProfileSetupCard className="mt-6" />
 
       <Card as="section" aria-labelledby="recent-records" className="mt-6">
         <CardHeader
@@ -156,7 +162,7 @@ export function PatientHome() {
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold text-ink">{r.diagnosis ?? t('patient.records.untitled')}</span>
                     <span className="block truncate text-xs text-slate">
-                      {r.doctor?.fullName ?? t('patient.records.unknownDoctor')} · {formatDate(r.createdAt, lang)}
+                      {formatDate(r.createdAt, lang)} · {r.doctor?.fullName ?? t('patient.records.unknownDoctor')}
                     </span>
                   </span>
                   <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-faint" />

@@ -82,7 +82,7 @@ const USERS: AdminUser[] = [
 ]
 
 const AUDIT: AuditRow[] = [
-  { id: 'e1', action: 'update', resource: 'doctor_rejected:d9 (Name does not match the registry)', ipAddress: '10.0.0.1', createdAt: new Date().toISOString(), actor: { email: 'admin@hn.bd', phone: '01700000000', role: 'admin' }, patient: null },
+  { id: 'e1', action: 'update', resource: 'doctor_rejected:d9 (Name does not match the registry)', ipAddress: '10.0.0.1', createdAt: new Date().toISOString(), actor: { email: 'admin@hn.bd', phone: '01700000000', role: 'admin' }, patient: null, targetName: 'Dr. Rafiq Hasan' },
   { id: 'e2', action: 'view', resource: 'patient_profile:p1', ipAddress: null, createdAt: new Date().toISOString(), actor: { email: 'ayesha@hn.bd', phone: '01710000002', role: 'doctor' }, patient: { uhid: 'BD-2026-01240', fullName: 'Nasrin Akter' } },
 ]
 
@@ -118,7 +118,7 @@ describe('admin overview', () => {
     backend()
     renderRoutes(routes, '/admin')
 
-    const hero = await screen.findByRole('region', { name: 'People on HealthNexus' })
+    const hero = await screen.findByRole('region', { name: 'Patients, doctors and labs' })
     expect(within(hero).getByText('139')).toBeInTheDocument()
     expect(within(hero).getByText('120')).toBeInTheDocument()
     expect(screen.getByText('Waiting for your decision')).toBeInTheDocument()
@@ -130,7 +130,7 @@ describe('admin overview', () => {
   it('compares the period with the one before it', async () => {
     backend()
     renderRoutes(routes, '/admin')
-    const hero = await screen.findByRole('region', { name: 'People on HealthNexus' })
+    const hero = await screen.findByRole('region', { name: 'Patients, doctors and labs' })
     // 30 days: 29×1 + 3 patients and 10 doctors = 42 joined, vs 10 before → +320%.
     expect(await within(hero).findByText('Joined in the last 30 days: 42')).toBeInTheDocument()
     expect(within(hero).getByText('320% more than the previous 30 days')).toBeInTheDocument()
@@ -178,7 +178,10 @@ describe('admin overview', () => {
     expect(queryOf(fetchMock, '/admin/audit')[0].get('exclude')).toBe('login')
     expect(await within(feed).findByText('Rejected a doctor')).toBeInTheDocument()
     expect(within(feed).getByText('Opened a patient’s health profile')).toBeInTheDocument()
-    expect(within(feed).getByText(/ayesha@hn.bd · Doctor → Nasrin Akter/)).toBeInTheDocument()
+    // Who acted on one line, and who it affected on the next, never cut short.
+    expect(within(feed).getByText('ayesha@hn.bd · Doctor')).toBeInTheDocument()
+    expect(within(feed).getByText('→ Nasrin Akter')).toBeInTheDocument()
+    expect(within(feed).getByText('→ Dr. Rafiq Hasan')).toBeInTheDocument()
   })
 })
 
@@ -218,6 +221,7 @@ describe('verifications', () => {
     const dialog = screen.getByRole('dialog', { name: 'Reject Dr. Ayesha Karim?' })
     await userEvent.click(within(dialog).getByRole('button', { name: 'Reject' }))
     expect(within(dialog).getByText('Write a reason of at least 3 characters.')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('Reason')).toHaveFocus()
     expect(calls.some((c) => c.path.endsWith('/reject'))).toBe(false)
 
     await userEvent.type(within(dialog).getByLabelText('Reason'), 'BMDC number belongs to someone else')
@@ -236,6 +240,19 @@ describe('verifications', () => {
     expect(screen.getByText('Not found in the registry')).toBeInTheDocument()
     expect(router.state.location.search).toBe('?type=lab')
     expect(queryOf(fetchMock, '/admin/labs').at(-1)!.get('status')).toBe('pending')
+  })
+
+  it('says when and why a rejected applicant was turned down', async () => {
+    const rejected: DoctorApplication = {
+      ...IMPOSTOR,
+      account: { ...IMPOSTOR.account, status: 'suspended' },
+      rejection: { at: '2026-12-01T06:00:00Z', reason: 'BMDC number belongs to someone else' },
+    }
+    backend({ 'GET /admin/doctors': { body: envelope([rejected], meta(1)) } })
+    renderRoutes(routes, '/admin/verifications?status=suspended')
+
+    expect(await screen.findByText(/^Rejected .*2026: BMDC number belongs to someone else$/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Dr. Rafiq Hasan' })).toBeInTheDocument()
   })
 })
 
@@ -286,6 +303,21 @@ describe('users', () => {
     expect(screen.queryByRole('button', { name: /Reactivate/ })).not.toBeInTheDocument()
   })
 
+  it('sends a doctor waiting for approval to Verifications instead of offering Suspend', async () => {
+    backend({
+      'GET /admin/users': {
+        body: envelope(
+          [{ id: 'u21', email: 'ritu@hn.bd', phone: '01710000007', role: 'doctor', status: 'pending', createdAt: '2026-11-01T00:00:00Z', patient: null, doctor: { fullName: 'Dr. Ritu Barua', bmdcNumber: 'A-40012', isBmdcVerified: false }, lab: null, admin: null }],
+          meta(1),
+        ),
+      },
+    })
+    renderRoutes(routes, '/admin/users')
+    const links = await screen.findAllByRole('link', { name: 'Review Dr. Ritu Barua in Verifications' })
+    expect(links[0]).toHaveAttribute('href', '/admin/verifications')
+    expect(screen.queryByRole('button', { name: /Suspend/ })).not.toBeInTheDocument()
+  })
+
   it('offers to clear filters when nothing matches', async () => {
     backend({ 'GET /admin/users': { body: envelope([], meta(0)) } })
     const { router } = renderRoutes(routes, '/admin/users?q=zzz&role=lab')
@@ -300,6 +332,7 @@ describe('audit log', () => {
     renderRoutes(routes, '/admin/audit')
     expect((await screen.findAllByText('Rejected a doctor')).length).toBeGreaterThan(0)
     expect(screen.getAllByText('Reason: Name does not match the registry').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('→ Dr. Rafiq Hasan').length).toBeGreaterThan(0)
     expect(screen.getAllByText('BD-2026-01240', { exact: false }).length).toBeGreaterThan(0)
   })
 
@@ -339,7 +372,7 @@ describe('emergency review', () => {
     signals: { overLimit: true, flaggedByPatient: true, repeatPatient: false, noFollowUp: false, nightPattern: true },
   }
 
-  it('lists break-glass with its reason and warning signs, and records "looks right"', async () => {
+  it('lists break-glass with its reason and warning signs, and records "justified"', async () => {
     let reviewed = false
     const { calls } = backend({
       'GET /admin/emergency': () => ({ body: envelope(reviewed ? [] : [ROW], meta(reviewed ? 0 : 1)) }),
@@ -357,9 +390,9 @@ describe('emergency review', () => {
     }
     expect(screen.queryByText('Same patient again within 30 days')).not.toBeInTheDocument()
 
-    await userEvent.click(screen.getByRole('button', { name: 'Looks right' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Justified' }))
     expect(calls.find((c) => c.path === '/admin/emergency/e1/review')!.body).toEqual({ outcome: 'ok' })
-    expect(await screen.findByText('Marked as right')).toBeInTheDocument()
+    expect(await screen.findByText('Marked as justified')).toBeInTheDocument()
     expect(await screen.findByText('Nothing waiting')).toBeInTheDocument()
   })
 
@@ -392,7 +425,8 @@ describe('emergency review', () => {
     renderRoutes(routes, '/admin/emergency?status=reviewed')
 
     expect(await screen.findByText('Reviewed: misuse')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Looks right' })).not.toBeInTheDocument()
+    expect(screen.getByText(/^Reviewed .*2026/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Justified' })).not.toBeInTheDocument()
     expect(queryOf(fetchMock, '/admin/emergency')[0]!.get('status')).toBe('reviewed')
   })
 

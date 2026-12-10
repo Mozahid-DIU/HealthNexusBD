@@ -67,6 +67,28 @@ describe('doctor verification', () => {
     expect(entry).not.toBeNull()
   })
 
+  it('shows why a doctor was rejected in the rejected queue', async () => {
+    const { doctor } = await createDoctor({ status: 'pending' })
+    await post(`/api/admin/doctors/${doctor.id}/reject`, { reason: 'BMDC number mismatch' })
+
+    const res = await get('/api/admin/doctors?status=suspended')
+
+    const row = res.body.data.find((d: { id: string }) => d.id === doctor.id)
+    expect(row.rejection).toMatchObject({ reason: 'BMDC number mismatch' })
+    expect(Date.parse(row.rejection.at)).not.toBeNaN()
+  })
+
+  it('drops the rejection reason once the account was suspended again after it', async () => {
+    const { doctor, user } = await createDoctor({ status: 'pending' })
+    await post(`/api/admin/doctors/${doctor.id}/reject`, { reason: 'BMDC number mismatch' })
+    await post(`/api/admin/doctors/${doctor.id}/approve`)
+    await post(`/api/admin/users/${user.id}/suspend`, { suspend: true })
+
+    const res = await get('/api/admin/doctors?status=suspended')
+
+    expect(res.body.data.find((d: { id: string }) => d.id === doctor.id).rejection).toBeNull()
+  })
+
   it('requires a reason to reject, and 404s an unknown doctor', async () => {
     const { doctor } = await createDoctor({ status: 'pending' })
 
@@ -130,5 +152,33 @@ describe('user management', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.data.length).toBeGreaterThan(0)
+  })
+
+  it('names who each admin action was done to', async () => {
+    const { doctor } = await createDoctor({ status: 'pending' })
+    const { lab } = await createLab({ status: 'pending' })
+    const { user, patient } = await createPatient()
+    await post(`/api/admin/doctors/${doctor.id}/approve`)
+    await post(`/api/admin/labs/${lab.id}/reject`, { reason: 'Licence expired' })
+    await post(`/api/admin/users/${user.id}/suspend`, { suspend: true })
+
+    const res = await get('/api/admin/audit?action=update')
+
+    const target = (prefix: string) =>
+      res.body.data.find((r: { resource: string }) => r.resource.startsWith(prefix)).targetName
+    expect(target('doctor_approved:')).toBe(doctor.fullName)
+    expect(target('lab_rejected:')).toBe(lab.centerName)
+    expect(target('user_suspended:')).toBe(patient.fullName)
+  })
+
+  it('finds admin actions by the name of who they were done to', async () => {
+    const { doctor } = await createDoctor({ status: 'pending' })
+    await createDoctor({ status: 'pending' }).then(({ doctor: other }) => post(`/api/admin/doctors/${other.id}/approve`))
+    await post(`/api/admin/doctors/${doctor.id}/approve`)
+
+    const res = await get(`/api/admin/audit?q=${encodeURIComponent(doctor.fullName)}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.data.map((r: { resource: string }) => r.resource)).toEqual([`doctor_approved:${doctor.id}`])
   })
 })

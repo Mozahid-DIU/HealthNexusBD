@@ -23,6 +23,7 @@
     "@vladmandic/face-api": "^1.7.15",
     "i18next": "^26.5.2",
     "lucide-react": "^1.59.0",
+    "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.54.0",

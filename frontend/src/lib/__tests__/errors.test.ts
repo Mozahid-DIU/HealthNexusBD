@@ -36,10 +36,11 @@ describe('translateApiError', () => {
     expect(tr(new ApiError('x', 401, 'TOKEN_INVALID'))).toBe(i18n.t('errors.sessionExpired'))
   })
 
-  it('keeps the remaining-attempts count', () => {
-    expect(tr(new ApiError('Invalid code. 3 attempt(s) remaining.', 400))).toBe(
-      'That code is not correct. 3 attempt(s) left.',
-    )
+  it('keeps the remaining-attempts count, in proper plural and the language’s digits', async () => {
+    expect(tr(new ApiError('Invalid code. 3 attempt(s) remaining.', 400))).toBe('That code is not correct. 3 attempts left.')
+    expect(tr(new ApiError('Invalid code. 1 attempt(s) remaining.', 400))).toBe('That code is not correct. 1 attempt left.')
+    await i18n.changeLanguage('bn')
+    expect(tr(new ApiError('Invalid code. 4 attempt(s) remaining.', 400))).toBe('কোডটি সঠিক নয়। আর ৪ বার চেষ্টা করতে পারবেন।')
   })
 
   it('translates the client’s own message keys', () => {

@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, CircleAlert, CircleHelp, Mail, Phone } from 'lucide-react'
+import { BadgeCheck, CircleAlert, CircleHelp, Mail, Phone, ShieldX } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { useLanguage } from '@/i18n/useLanguage'
 import { formatDate, initials } from '@/lib/format'
-import type { AccountStatus, AccountSummary } from '../types'
+import type { AccountStatus, AccountSummary, Rejection } from '../types'
 import { namesMatch } from '../verification'
 
 /** A doctor or lab application in one shape, so both queues share one card. */
@@ -22,6 +22,8 @@ export interface Application {
   registry: { name: string; detail: string | null } | null
   /** Doctors only: marked as emergency department (v2). */
   emergencyDept?: boolean
+  /** Why it was rejected, while that rejection still stands. */
+  rejection?: Rejection | null
 }
 
 const STATUS_TONE: Record<AccountStatus, BadgeTone> = { pending: 'warning', active: 'success', suspended: 'danger' }
@@ -77,7 +79,7 @@ export function ApplicationCard({ app, onApprove, onReject, extra }: Application
         </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="wrap-break-word text-lg font-black text-ink">{app.name}</h3>
+            <h2 className="wrap-break-word text-lg font-black text-ink">{app.name}</h2>
             <Badge tone={STATUS_TONE[status]}>{t(`status.${status}`)}</Badge>
           </div>
           <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-slate">
@@ -117,6 +119,16 @@ export function ApplicationCard({ app, onApprove, onReject, extra }: Application
         </div>
       </dl>
 
+      {status === 'suspended' && app.rejection && (
+        <p className="mt-3 flex items-start gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-800">
+          <ShieldX aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />
+          <span className="wrap-break-word">
+            {app.rejection.reason
+              ? t('admin.verify.rejectedOn', { date: formatDate(app.rejection.at, lang), reason: app.rejection.reason })
+              : t('admin.verify.rejectedOnNoReason', { date: formatDate(app.rejection.at, lang) })}
+          </span>
+        </p>
+      )}
       {status === 'active' && extra}
       {status !== 'active' && (
         <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

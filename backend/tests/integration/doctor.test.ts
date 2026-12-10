@@ -40,7 +40,8 @@ async function createRecord() {
 }
 
 describe('patient search', () => {
-  it('finds a patient by UHID and masks the phone number', async () => {
+  it('finds a patient by UHID, masks the phone number and gives the date of birth', async () => {
+    await prisma.patient.update({ where: { id: patient.patient.id }, data: { dateOfBirth: new Date('1990-05-02') } })
     const res = await request(app)
       .get(`/api/doctor/search?uhid=${patient.patient.uhid}`)
       .set('Authorization', doctor.auth)
@@ -48,6 +49,9 @@ describe('patient search', () => {
     expect(res.status).toBe(200)
     expect(res.body.data.uhid).toBe(patient.patient.uhid)
     expect(res.body.data.phone).toMatch(/^\*+\d{3}$/)
+    // The age confirms the right person before a consent code is sent.
+    expect(res.body.data.age).toEqual(expect.any(Number))
+    expect(res.body.data).not.toHaveProperty('dateOfBirth')
   })
 
   it('finds a patient by phone', async () => {

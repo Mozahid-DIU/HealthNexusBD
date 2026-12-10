@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Paperclip, SendHorizontal, Sparkles, X } from 'lucide-react'
 import { translateApiError } from '@/lib/errors'
@@ -11,20 +11,46 @@ import { ChatMessage, ThinkingBubble } from './ChatMessage'
 import { ConsentGate } from './ConsentGate'
 import { MAX_MESSAGE_CHARS } from './useAssistantChat'
 
-const SUGGESTIONS: TranslationKey[] = [
-  'patient.assistant.suggestReport',
-  'patient.assistant.suggestDiet',
-  'patient.assistant.suggestMedicines',
-  'patient.assistant.suggestPressure',
-]
+/** A starter question; `report` attaches the patient's latest lab report to it. */
+interface Suggestion {
+  text: string
+  report?: boolean
+}
+
+/** Chips about the patient's own long-term conditions, at most this many. */
+const MAX_CONDITION_CHIPS = 2
+
+/**
+ * Starter questions fitted to the patient: the lab-report chip only when they have one,
+ * and questions about their own long-term conditions in place of the generic ones.
+ */
+function useSuggestions(): Suggestion[] {
+  const { t } = useTranslation()
+  const labs = useQuery({ queryKey: patientKeys.labReports(1, 1), queryFn: () => patientApi.labReports(1, 1) })
+  const profile = useQuery({ queryKey: patientKeys.profile(), queryFn: () => patientApi.profile() })
+  const hasReport = (labs.data?.data.length ?? 0) > 0
+  const chronic = profile.data?.data.chronicDiseases
+  const conditions = Array.isArray(chronic)
+    ? chronic.filter((c): c is string => typeof c === 'string' && c.trim() !== '').slice(0, MAX_CONDITION_CHIPS)
+    : []
+  const generic: TranslationKey[] = ['patient.assistant.suggestDiet', 'patient.assistant.suggestPressure']
+  return [
+    ...(hasReport ? [{ text: t('patient.assistant.suggestReport'), report: true }] : []),
+    ...(conditions.length > 0
+      ? conditions.map((condition) => ({ text: t('patient.assistant.suggestCondition', { condition: condition.trim() }) }))
+      : generic.map((key) => ({ text: t(key) }))),
+    { text: t('patient.assistant.suggestMedicines') },
+  ]
+}
 
 /** The tallest the message box grows before it scrolls. */
 const MAX_INPUT_HEIGHT = 160
 /** Space kept above a new answer when it is scrolled into view. */
 const ANSWER_TOP_GAP = 16
 
-function Welcome({ compact, onSuggest }: { compact: boolean; onSuggest: (key: TranslationKey) => void }) {
+function Welcome({ compact, onSuggest }: { compact: boolean; onSuggest: (suggestion: Suggestion) => void }) {
   const { t } = useTranslation()
+  const suggestions = useSuggestions()
   return (
     <div className={`mx-auto flex max-w-xl flex-col items-center text-center ${compact ? 'pt-1' : 'pt-4 sm:pt-10'}`}>
       <span
@@ -44,14 +70,14 @@ function Welcome({ compact, onSuggest }: { compact: boolean; onSuggest: (key: Tr
         {t('patient.assistant.suggestionsLabel')}
       </p>
       <ul className={`grid w-full gap-2 ${compact ? '' : 'sm:grid-cols-2'}`}>
-        {SUGGESTIONS.map((key) => (
-          <li key={key}>
+        {suggestions.map((suggestion) => (
+          <li key={suggestion.text}>
             <button
               type="button"
-              onClick={() => onSuggest(key)}
+              onClick={() => onSuggest(suggestion)}
               className="h-full w-full rounded-2xl border border-line bg-white px-4 py-3 text-left text-sm font-semibold text-ink shadow-card transition hover:-translate-y-0.5 hover:border-brand/40 hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             >
-              {t(key)}
+              {suggestion.text}
             </button>
           </li>
         ))}
@@ -123,9 +149,8 @@ export function AssistantConversation({ compact = false, autoFocus = false }: { 
   }
 
   /** "Explain my latest lab report" attaches that report; the others are plain questions. */
-  const suggest = async (key: TranslationKey) => {
-    const text = t(key)
-    if (key !== 'patient.assistant.suggestReport') return submit(text, null)
+  const suggest = async ({ text, report }: Suggestion) => {
+    if (!report) return submit(text, null)
     try {
       const latest = (
         await queryClient.fetchQuery({ queryKey: patientKeys.labReports(1, 1), queryFn: () => patientApi.labReports(1, 1) })
@@ -152,7 +177,7 @@ export function AssistantConversation({ compact = false, autoFocus = false }: { 
     <>
       <div ref={scrollRef} className={`relative flex-1 overflow-y-auto overscroll-contain py-5 ${gutter} ${compact ? '' : 'sm:py-6'}`}>
         {chat.entries.length === 0 ? (
-          <Welcome compact={compact} onSuggest={(key) => void suggest(key)} />
+          <Welcome compact={compact} onSuggest={(suggestion) => void suggest(suggestion)} />
         ) : (
           <ol role="log" aria-live="polite" aria-relevant="additions" className="mx-auto max-w-3xl space-y-5">
             {chat.entries.map((entry) => (

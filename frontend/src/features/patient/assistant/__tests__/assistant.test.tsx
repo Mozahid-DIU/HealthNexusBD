@@ -331,3 +331,63 @@ describe('Health Assistant corner button', () => {
     expect(screen.queryByRole('button', { name: 'Open the Health Assistant' })).not.toBeInTheDocument()
   })
 })
+
+describe('Health Assistant suggestions and hand-over', () => {
+  it('offers the lab-report chip only to a patient who has a report', async () => {
+    consentGiven()
+    mockApi({
+      'GET /auth/me': { body: envelope(USER) },
+      'GET /consent/requests': { body: envelope({ pending: [], active: [] }) },
+      'GET /patient/notifications': { body: envelope({ notifications: [], unreadCount: 0 }, META(0)) },
+      'GET /patient/lab-reports': { body: envelope([], META(0)) },
+    })
+    renderRoutes(routes, '/patient/assistant')
+
+    expect(await screen.findByRole('button', { name: 'Why am I taking my medicines?' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Explain my latest lab report' })).not.toBeInTheDocument())
+  })
+
+  it('asks about the patient’s own long-term conditions instead of the generic ones', async () => {
+    consentGiven()
+    mockApi({
+      'GET /auth/me': { body: envelope(USER) },
+      'GET /consent/requests': { body: envelope({ pending: [], active: [] }) },
+      'GET /patient/notifications': { body: envelope({ notifications: [], unreadCount: 0 }, META(0)) },
+      'GET /patient/lab-reports': { body: envelope([REPORT], META(1)) },
+      'GET /patient/profile': { body: envelope({ chronicDiseases: ['Asthma'], allergies: [] }) },
+    })
+    renderRoutes(routes, '/patient/assistant')
+
+    expect(await screen.findByRole('button', { name: 'How can I manage my Asthma?' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'What should I eat if I have diabetes?' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Explain my latest lab report' })).toBeInTheDocument()
+  })
+
+  it('explains a lab report in simple words from its row, with that report attached', async () => {
+    consentGiven()
+    const { calls } = backend(reply('Your blood count is normal.'))
+    const { router } = renderRoutes(routes, '/patient/lab-reports')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Explain in simple words: CBC' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/patient/assistant'))
+    expect(await screen.findByText('Your blood count is normal.')).toBeInTheDocument()
+    expect(chatCalls(calls)[0]?.body).toMatchObject({
+      messages: [{ role: 'user', text: 'Please explain this to me in simple words.' }],
+      attachment: { kind: 'labReport', id: 'lr1' },
+    })
+  })
+
+  it('keeps the handed report and question until the patient agrees to the terms', async () => {
+    const { calls } = backend()
+    renderRoutes(routes, '/patient/lab-reports')
+
+    await userEvent.click(await screen.findByRole('link', { name: 'Explain in simple words: CBC' }))
+    await userEvent.click(await screen.findByLabelText(/I understand/))
+    await userEvent.click(screen.getByRole('button', { name: 'Start chatting' }))
+
+    expect(await screen.findByText('Attached: CBC')).toBeInTheDocument()
+    expect(screen.getByLabelText('Your question')).toHaveValue('Please explain this to me in simple words.')
+    expect(chatCalls(calls)).toHaveLength(0)
+  })
+})

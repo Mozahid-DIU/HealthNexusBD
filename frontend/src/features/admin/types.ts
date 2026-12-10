@@ -24,6 +24,12 @@ export interface Trends {
 
 export type AccountStatus = 'active' | 'pending' | 'suspended'
 
+/** Why a rejected doctor or lab was turned down (the latest rejection still in force). */
+export interface Rejection {
+  at: string
+  reason: string | null
+}
+
 export interface AccountSummary {
   id: string
   email: string
@@ -44,6 +50,7 @@ export interface DoctorApplication {
   account: AccountSummary
   /** The council's own record for this BMDC number, if any. */
   registry: { fullName: string; specialization: string | null } | null
+  rejection?: Rejection | null
 }
 
 export interface LabApplication {
@@ -54,6 +61,7 @@ export interface LabApplication {
   isApproved: boolean
   account: AccountSummary
   registry: { centerName: string; address: string | null } | null
+  rejection?: Rejection | null
 }
 
 export interface AdminUser {
@@ -80,6 +88,8 @@ export interface AuditRow {
   createdAt: string
   actor: { email: string | null; phone: string; role: Role }
   patient: { uhid: string; fullName: string } | null
+  /** Who an admin action was done to (a doctor, lab or account), by name. */
+  targetName?: string | null
 }
 
 export type EmergencyStatus = 'pending' | 'reviewed' | 'all'

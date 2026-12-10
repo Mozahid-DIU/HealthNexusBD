@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
@@ -21,11 +21,14 @@ export function RejectDialog({ name, busy, error, onConfirm, onCancel }: RejectD
   const { t } = useTranslation()
   const [reason, setReason] = useState('')
   const [touched, setTouched] = useState(false)
+  const field = useRef<HTMLTextAreaElement>(null)
   const tooShort = reason.trim().length < MIN
 
   const submit = () => {
     setTouched(true)
-    if (!tooShort) onConfirm(reason.trim())
+    // Send the person back to the field that needs fixing; its error is announced there.
+    if (tooShort) field.current?.focus()
+    else onConfirm(reason.trim())
   }
 
   return (
@@ -50,6 +53,7 @@ export function RejectDialog({ name, busy, error, onConfirm, onCancel }: RejectD
         {error != null && <FormError error={error} />}
         <Textarea
           id="reject-reason"
+          ref={field}
           label={t('admin.verify.reason')}
           placeholder={t('admin.verify.reasonPlaceholder')}
           value={reason}

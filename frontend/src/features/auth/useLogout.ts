@@ -4,6 +4,7 @@ import { ROLE_LOGIN } from '@/app/navigation'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import { unregisterPush } from '@/features/push/PushRegistration'
+import { clearAllVisitDrafts } from '@/features/doctor/visitDraft'
 
 /**
  * Sign out: revoke the session on the server, then always clear locally — even if the
@@ -21,6 +22,7 @@ export function useLogout() {
     },
     onSettled: () => {
       const role = useAuthStore.getState().user?.role
+      clearAllVisitDrafts() // they hold patient details
       clear()
       navigate(role ? ROLE_LOGIN[role] : '/login', { replace: true })
     },

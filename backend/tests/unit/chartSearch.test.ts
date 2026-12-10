@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { bm25Scores, cosine, rankChunks, tokenize } from '../../src/modules/doctor/chart/search.ts'
 import { medicineText, splitText } from '../../src/modules/doctor/chart/chunks.ts'
-import { checkCitations, chunkHash, normaliseMarkers, notFound } from '../../src/modules/doctor/chart/ask.ts'
+import { answerLanguageRule, checkCitations, chunkHash, isBanglaQuestion, normaliseMarkers, notFound } from '../../src/modules/doctor/chart/ask.ts'
 
 describe('Ask the chart: words', () => {
   it('splits words of any script, normalises Bangla digits and drops stopwords', () => {
@@ -113,5 +113,21 @@ describe('Ask the chart: citations', () => {
     expect(normaliseMarkers('BP high [1, 3]. Sugar [2-4].')).toBe('BP high [1][3]. Sugar [2][3][4].')
     expect(normaliseMarkers('Odd range [5-2] and [1–2].')).toBe('Odd range  and [1][2].')
     expect(checkCitations('On Amlodipine [1, 2].', 2).used).toEqual([1, 2])
+  })
+})
+
+describe('Ask the chart: answer language', () => {
+  it('detects a Bangla question by its script, also when mixed with English terms', () => {
+    expect(isBanglaQuestion('রোগীর কি ডায়াবেটিস আছে?')).toBe(true)
+    expect(isBanglaQuestion('HbA1c কত ছিল?')).toBe(true)
+    expect(isBanglaQuestion('৫')).toBe(true)
+    expect(isBanglaQuestion('Is the patient on Metformin?')).toBe(false)
+    expect(isBanglaQuestion('')).toBe(false)
+  })
+
+  it('tells the model which language to answer in', () => {
+    expect(answerLanguageRule('রক্তচাপ কেমন?')).toMatch(/in Bangla/)
+    expect(answerLanguageRule('Blood pressure?')).toMatch(/in English/)
+    expect(answerLanguageRule('Blood pressure?')).not.toMatch(/Bangla/)
   })
 })

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { queryClient } from '@/lib/queryClient'
+import { clearAllVisitDrafts } from '@/lib/visitDraftStore'
 import type { AuthUser } from '@/types/api'
 
 /** Why the app signed the user out on its own (shown once on the login page). */
@@ -50,10 +51,12 @@ export const useAuthStore = create<AuthState>()(
       },
       clear: () => {
         queryClient.clear()
+        clearAllVisitDrafts()
         set({ ...SIGNED_OUT, signOutReason: null })
       },
       endSession: (reason) => {
         queryClient.clear()
+        clearAllVisitDrafts() // also when a session dies, not only on "Log out"
         set({ ...SIGNED_OUT, signOutReason: reason })
       },
       clearSignOutReason: () => set({ signOutReason: null }),

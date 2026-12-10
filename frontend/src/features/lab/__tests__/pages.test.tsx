@@ -115,6 +115,29 @@ describe('upload a report', () => {
     expect(rows[1]).toHaveTextContent('Uploaded')
   })
 
+  it('shows the patient’s age to confirm who is at the counter', async () => {
+    backend({ 'GET /lab/search': { body: envelope({ ...RESULT, age: 26 }) } })
+    renderRoutes(routes, '/lab/upload?q=BD-2026-01240')
+
+    await screen.findByRole('heading', { name: 'Nasrin Akter' })
+    expect(screen.getByText('26 yrs')).toBeInTheDocument()
+  })
+
+  it('offers only "Choose a PDF" on a phone, where nothing can be dragged', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...matchMedia(query), matches: query.includes('pointer: coarse') })) as typeof window.matchMedia
+    try {
+      backend()
+      renderRoutes(routes, '/lab/upload?q=BD-2026-01240')
+      await userEvent.click(await screen.findByRole('button', { name: 'Upload report: CBC' }))
+      const dialog = screen.getByRole('dialog', { name: 'Upload CBC report' })
+      expect(within(dialog).queryByText('Drag the PDF here')).not.toBeInTheDocument()
+      expect(within(dialog).getByText('Choose a PDF')).toBeInTheDocument()
+    } finally {
+      window.matchMedia = matchMedia
+    }
+  })
+
   it('uploads a checked PDF for the chosen test, then marks it done', async () => {
     let uploaded = false
     const { calls } = backend({

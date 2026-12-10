@@ -20,6 +20,9 @@ export interface SearchResult {
   uhid: string
   fullName: string
   gender: string | null
+  /** A DB DATE (midnight UTC); shown as an age to confirm the right person. */
+  /** Age in years; the date of birth itself is only shown after consent. */
+  age?: number | null
   phone: string // masked, e.g. ********007
   hasActiveConsent: boolean
   consentExpiresAt: string | null

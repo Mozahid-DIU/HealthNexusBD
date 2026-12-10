@@ -48,15 +48,28 @@ export function actorContact(actor: AuditRow['actor']): string {
   return actor.email ?? actor.phone
 }
 
+/** Who an admin action was done to, as "→ Dr. Ritu Barua"; null when it names no one. */
+export function auditTarget(row: Pick<AuditRow, 'targetName'>): string | null {
+  return row.targetName ? `→ ${row.targetName}` : null
+}
+
+export interface AuditDescription {
+  text: string
+  /** The admin's reason for a rejection (stored as "…_rejected:<id> (reason)"). */
+  reason: string | null
+  /** Who the action was done to, e.g. "→ Dr. Ritu Barua". */
+  target: string | null
+}
+
 /**
- * A readable sentence for an audit entry, plus the admin's reason for a rejection
- * (stored as "…_rejected:<id> (reason)"). Unknown entries say "Other activity" rather
- * than leaking raw resource strings.
+ * A readable sentence for an audit entry, with the rejection reason and the account
+ * acted on where there is one. Unknown entries say "Other activity" rather than
+ * leaking raw resource strings.
  */
-export function describeAudit(row: AuditRow, t: TFunction): { text: string; reason: string | null } {
-  if (row.action === 'login') return { text: t('admin.audit.events.signedIn'), reason: null }
+export function describeAudit(row: AuditRow, t: TFunction): AuditDescription {
+  if (row.action === 'login') return { text: t('admin.audit.events.signedIn'), reason: null, target: null }
   const prefix = row.resource?.split(':')[0] ?? ''
   const event = EVENTS[`${row.action}:${prefix}`] ?? 'other'
   const reason = event === 'doctorRejected' || event === 'labRejected' ? (row.resource?.match(/\((.+)\)$/)?.[1] ?? null) : null
-  return { text: t(`admin.audit.events.${event}`), reason }
+  return { text: t(`admin.audit.events.${event}`), reason, target: auditTarget(row) }
 }

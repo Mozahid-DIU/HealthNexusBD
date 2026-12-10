@@ -18,6 +18,22 @@ export const authLimiter = rateLimit({
 })
 
 /**
+ * Sign-in counts only FAILED attempts: guessing passwords is still capped at 20 per
+ * 15 minutes per IP, but people who sign in correctly (a clinic, or a demo switching
+ * between accounts on one network) are never locked out.
+ */
+export const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: skipInTests,
+  handler: (_req, res) =>
+    sendError(res, 'Too many attempts. Please try again in a few minutes.', 429),
+})
+
+/**
  * Each request to these endpoints texts a code (money, and a message on someone's
  * phone), so they get a tighter per-IP budget on top of the per-number limits.
  */

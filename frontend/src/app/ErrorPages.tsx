@@ -17,7 +17,7 @@ function Shell({ icon, title, body, actions }: { icon: ReactNode; title: string;
             <Logo size={18} />
           </span>
           <span className="text-[15px] font-extrabold tracking-tight text-brand">
-            HealthNexus <span className="text-teal">BD</span>
+            HealthNexus <span className="text-teal-700">BD</span>
           </span>
         </Link>
         <LanguageToggle />

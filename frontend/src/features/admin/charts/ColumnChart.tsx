@@ -66,13 +66,13 @@ export function ColumnChart({ title, summary, dates, series, height = 240, stale
           {ticks.map((tick) => (
             <g key={tick}>
               <line x1={MARGIN.left} x2={width - MARGIN.right} y1={y(tick)} y2={y(tick)} stroke="#e6eef7" strokeWidth={1} />
-              <text x={MARGIN.left - 10} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-faint text-[11px] tabular-nums">
+              <text x={MARGIN.left - 10} y={y(tick)} dy="0.32em" textAnchor="end" className="fill-slate text-xs tabular-nums">
                 {formatNumber(tick, lang)}
               </text>
             </g>
           ))}
           {xTickIndices(n, width).map((i) => (
-            <text key={i} x={xCenter(i)} y={height - 8} textAnchor="middle" className="fill-faint text-[11px]">
+            <text key={i} x={xCenter(i)} y={height - 8} textAnchor="middle" className="fill-slate text-xs">
               {formatDay(dates[i], lang)}
             </text>
           ))}

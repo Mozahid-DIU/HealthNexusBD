@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 
 interface PageHeaderProps {
   title: ReactNode
@@ -8,6 +8,15 @@ interface PageHeaderProps {
 
 /** The page's single <h1>, with an optional description and actions on the right. */
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
+  // Each page gets its own browser-tab title (and screen readers announce it).
+  useEffect(() => {
+    if (typeof title !== 'string') return
+    const before = document.title
+    document.title = `${title} · HealthNexus BD`
+    return () => {
+      document.title = before
+    }
+  }, [title])
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4 lg:mb-8">
       <div className="min-w-0">

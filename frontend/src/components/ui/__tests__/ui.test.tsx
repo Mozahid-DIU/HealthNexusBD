@@ -6,7 +6,7 @@ import { ConfirmDialog, Modal } from '../Modal'
 import { Tabs } from '../Tabs'
 import { Pagination } from '../Pagination'
 import { Toaster } from '../Toaster'
-import { ErrorState } from '../Feedback'
+import { ErrorState, LoadingBlock } from '../Feedback'
 import { SlowServerHint } from '../SlowServerHint'
 import { toast, useToastStore } from '@/stores/toast'
 import { ApiError } from '@/lib/api'
@@ -238,6 +238,19 @@ describe('SlowServerHint', () => {
       expect(screen.getByRole('status')).toHaveTextContent(/Starting the server/)
       rerender(<SlowServerHint active={false} />)
       expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('also explains a long wait inside a loading block', () => {
+    vi.useFakeTimers()
+    try {
+      render(<LoadingBlock />)
+      expect(screen.getByRole('status', { name: 'Loading content' })).toBeInTheDocument()
+      expect(screen.queryByText(/Starting the server/)).toBeNull()
+      act(() => vi.advanceTimersByTime(5000))
+      expect(screen.getByText(/Starting the server/)).toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }

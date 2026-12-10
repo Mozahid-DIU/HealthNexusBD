@@ -11,6 +11,7 @@ import { formatNumber } from '@/lib/format'
 import { useAuthStore } from '@/stores/auth'
 import { patientApi, patientKeys } from './api'
 import { PhoneVerifyBanner } from './PhoneVerifyBanner'
+import { ProfileSetupCard } from './ProfileSetupCard'
 
 interface Tile {
   to: string
@@ -51,7 +52,12 @@ export function PatientAppHome() {
         <h1 className="text-2xl font-black tracking-tight text-ink">{user ? displayName(user) : ''}</h1>
       </div>
       <PhoneVerifyBanner />
-      {user?.patient?.uhid && <UhidCard uhid={user.patient.uhid} holder={user.patient.fullName} bloodGroup={user.patient.bloodGroup} />}
+      {user?.patient?.uhid && (
+        <div>
+          <UhidCard uhid={user.patient.uhid} holder={user.patient.fullName} bloodGroup={user.patient.bloodGroup} />
+          <p className="mt-2 px-1 text-xs text-slate">{t('patient.home.uhidHint')}</p>
+        </div>
+      )}
 
       {pending > 0 && (
         <Link
@@ -63,6 +69,8 @@ export function PatientAppHome() {
           <ChevronRight aria-hidden className="h-4 w-4" />
         </Link>
       )}
+
+      <ProfileSetupCard />
 
       <nav aria-label={t('patient.app.features')} className="grid grid-cols-2 gap-3">
         {tiles.map(({ to, label, hint, icon: Icon, tone, badge }) => (

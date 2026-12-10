@@ -32,11 +32,16 @@ describe('describeAudit', () => {
 
   it('pulls out the reason an admin gave for a rejection', () => {
     const result = describeAudit(row('update', 'lab_rejected:9b2c (Licence expired in 2025)'), t)
-    expect(result).toEqual({ text: 'Rejected a lab', reason: 'Licence expired in 2025' })
+    expect(result).toEqual({ text: 'Rejected a lab', reason: 'Licence expired in 2025', target: null })
+  })
+
+  it('names who an admin action was done to', () => {
+    const entry = { ...row('update', 'doctor_approved:d1'), targetName: 'Dr. Ritu Barua' }
+    expect(describeAudit(entry, t)).toEqual({ text: 'Approved a doctor', reason: null, target: '→ Dr. Ritu Barua' })
   })
 
   it('never shows a raw resource string for something unknown', () => {
-    expect(describeAudit(row('update', 'something_new:42'), t)).toEqual({ text: 'Other activity', reason: null })
+    expect(describeAudit(row('update', 'something_new:42'), t)).toEqual({ text: 'Other activity', reason: null, target: null })
   })
 })
 

@@ -35,6 +35,7 @@ await Promise.all([loadArea('patient'), loadArea('doctor'), loadArea('lab'), loa
 
 beforeEach(async () => {
   localStorage.clear()
+  sessionStorage.clear() // visit drafts live here
   useAuthStore.getState().clear()
   await i18n.changeLanguage('en')
 })

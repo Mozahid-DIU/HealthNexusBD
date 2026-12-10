@@ -39,7 +39,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, Props>(function Passwo
         <button
           type="button"
           onClick={() => setShow((s) => !s)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg text-faint hover:text-brand"
+          // A 44px touch area around the 32px button; the field around it gives the room.
+          className="relative flex h-8 w-8 items-center justify-center rounded-lg text-faint after:absolute after:-inset-1.5 after:content-[''] hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
           aria-label={show ? t('common.hidePassword') : t('common.showPassword')}
           aria-pressed={show}
         >

@@ -11,14 +11,27 @@ import { Card, CardHeader } from '@/components/ui/Card'
 import { ErrorState, LoadingBlock } from '@/components/ui/Feedback'
 import { FormError } from '@/components/ui/FormError'
 import { Input } from '@/components/ui/Input'
+import { ConfirmDialog } from '@/components/ui/Modal'
+import { Select } from '@/components/ui/Select'
 import { PhoneCodeForm } from '@/features/auth/PhoneCodeForm'
 import type { TranslationKey } from '@/i18n'
+import type { TFunction } from 'i18next'
 import { toast } from '@/stores/toast'
 import { patientApi, patientKeys } from './api'
 import type { Nominee } from './types'
 
 const MAX_NOMINEES = 2
 const msg = (key: TranslationKey) => ({ message: key })
+
+/** Stored as these stable keys, so the relation reads right in either language. */
+const RELATIONS = ['spouse', 'son', 'daughter', 'father', 'mother', 'brother', 'sister', 'other'] as const
+type Relation = (typeof RELATIONS)[number]
+const isRelation = (value: string): value is Relation => (RELATIONS as readonly string[]).includes(value)
+
+/** A known relation in the reader's language; older free text exactly as it was typed. */
+function relationLabel(relation: string, t: TFunction): string {
+  return isRelation(relation) ? t(`patient.nominees.relations.${relation}`) : relation
+}
 
 const nomineeSchema = z.object({
   name: z.string().trim().min(2, msg('validation.required')).max(80, msg('validation.tooLong')),
@@ -45,6 +58,7 @@ export function NomineesCard() {
   // shows it), so reopening the form never costs another SMS.
   const [openFor, setOpenFor] = useState<string | null>(null)
   const [demoCodes, setDemoCodes] = useState<Record<string, string | undefined>>({})
+  const [removing, setRemoving] = useState<Nominee | null>(null)
   const nominees = useQuery({ queryKey: patientKeys.nominees(), queryFn: () => patientApi.nominees(), select: (r) => r.data })
   const refresh = () => queryClient.invalidateQueries({ queryKey: patientKeys.nominees() })
 
@@ -55,6 +69,7 @@ export function NomineesCard() {
       toast.success(t('patient.nominees.removedToast'))
       await refresh()
     },
+    onSettled: () => setRemoving(null),
   })
 
   const list = nominees.data ?? []
@@ -83,11 +98,12 @@ export function NomineesCard() {
           <ul className="space-y-3">
             {list.map((n) => (
               <li key={n.id} className="rounded-xl border border-line p-4">
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 font-bold text-ink">
-                      {n.name}
-                      <span className="text-sm font-normal text-slate">· {n.relation}</span>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  {/* Phones: name and relation get the full first line; status and actions go below. */}
+                  <div className="w-full min-w-0 sm:w-auto sm:flex-1">
+                    <p className="font-bold text-ink">
+                      {n.name}{' '}
+                      <span className="whitespace-nowrap text-sm font-normal text-slate">· {relationLabel(n.relation, t)}</span>
                     </p>
                     <p className="font-mono text-sm text-slate">{n.phone}</p>
                   </div>
@@ -111,7 +127,7 @@ export function NomineesCard() {
                     variant="ghost"
                     aria-label={t('patient.nominees.removeLabel', { name: n.name })}
                     disabled={remove.isPending}
-                    onClick={() => remove.mutate(n.id)}
+                    onClick={() => setRemoving(n)}
                   >
                     <Trash2 aria-hidden className="h-4 w-4" />
                     <span className="hidden sm:inline">{t('patient.nominees.remove')}</span>
@@ -170,6 +186,17 @@ export function NomineesCard() {
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        open={removing !== null}
+        tone="danger"
+        busy={remove.isPending}
+        title={removing ? t('patient.nominees.removeTitle', { name: removing.name }) : ''}
+        description={t('patient.nominees.removeBody')}
+        confirmLabel={t('patient.nominees.remove')}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => removing && remove.mutate(removing.id)}
+      />
     </Card>
   )
 }
@@ -196,9 +223,12 @@ function AddNomineeForm({ onCancel, onAdded }: { onCancel: () => void; onAdded: 
       {add.isError && <FormError error={add.error} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Input label={t('patient.nominees.name')} autoComplete="off" autoFocus error={errors.name?.message} {...register('name')} />
-        <Input
+        <Select
+          id="nominee-relation"
           label={t('patient.nominees.relation')}
-          placeholder={t('patient.nominees.relationPlaceholder')}
+          placeholder={t('patient.nominees.relationChoose')}
+          options={RELATIONS.map((value) => ({ value, label: t(`patient.nominees.relations.${value}`) }))}
+          defaultValue=""
           error={errors.relation?.message}
           {...register('relation')}
         />

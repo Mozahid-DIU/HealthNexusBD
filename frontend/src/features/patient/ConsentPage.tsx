@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Clock, Info, ShieldCheck, ShieldQuestion, UserRound } from 'lucide-react'
+import { Clock, Info, KeyRound, ShieldCheck, ShieldQuestion, UserRound } from 'lucide-react'
 import { PageHeader } from '@/components/layout/dashboard/PageHeader'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -12,9 +12,10 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { translateApiError } from '@/lib/errors'
 import { useNow } from '@/lib/useNow'
+import { useAuthStore } from '@/stores/auth'
 import { toast } from '@/stores/toast'
 import { patientApi, patientKeys } from './api'
-import { minutesLeft } from './text'
+import { maskedPhone, minutesLeft } from './text'
 import type { ActiveSession, ConsentDoctor, PendingRequest } from './types'
 
 /** New requests and expiring sessions should show up without a manual refresh. */
@@ -45,6 +46,7 @@ export function ConsentPage() {
   const now = useNow(15_000)
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState<Pending>(null)
+  const phone = maskedPhone(useAuthStore((s) => s.user?.phone), lang) ?? t('patient.consent.yourPhone')
 
   const activity = useQuery({
     queryKey: patientKeys.consent(),
@@ -125,6 +127,15 @@ export function ConsentPage() {
                     <p className="mt-2 text-xs text-slate">
                       {t('patient.consent.requested', { time: formatDateTime(req.requestedAt, lang) })} ·{' '}
                       {t('patient.consent.codeExpires', { time: formatDateTime(req.expiresAt, lang) })}
+                    </p>
+                    {/* Allowing is not a button here: the patient gives the code to the doctor in person. */}
+                    <p className="mt-3 flex gap-2 rounded-lg bg-white px-3 py-2.5 text-sm font-medium text-ink ring-1 ring-amber-200">
+                      <KeyRound aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <span>
+                        {req.sentTo === 'nominee'
+                          ? t('patient.consent.allowHintNominee', { doctor: req.doctor.fullName })
+                          : t('patient.consent.allowHint', { doctor: req.doctor.fullName, phone })}
+                      </span>
                     </p>
                     <div className="mt-3 flex justify-end">
                       <Button

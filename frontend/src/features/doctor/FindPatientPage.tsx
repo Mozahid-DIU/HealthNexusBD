@@ -55,6 +55,8 @@ function Stepper({ step }: { step: 0 | 1 | 2 }) {
 
 function PatientCard({ patient }: { patient: SearchResult }) {
   const { t } = useTranslation()
+  const lang = useLanguage()
+  const age = patient.age ?? null
   const gender = patient.gender === 'male' || patient.gender === 'female' || patient.gender === 'other' ? t(`clinical.${patient.gender}`) : null
   return (
     <div className="flex items-center gap-4">
@@ -65,6 +67,7 @@ function PatientCard({ patient }: { patient: SearchResult }) {
         <p className="break-words text-lg font-black leading-tight text-ink">{patient.fullName}</p>
         <p className="flex flex-wrap gap-x-3 text-sm text-slate">
           <span className="font-mono">{patient.uhid}</span>
+          {age !== null && <span className="whitespace-nowrap">{t('doctor.chart.age', { age: formatNumber(age, lang) })}</span>}
           {gender && <span>{gender}</span>}
           <span>
             {t('doctor.find.phone')}: <span className="font-mono">{patient.phone}</span>
@@ -83,6 +86,7 @@ function CodeStep({
   onResend,
   resending,
   resendError,
+  onChangePatient,
 }: {
   request: PendingCode
   patient: SearchResult
@@ -90,6 +94,8 @@ function CodeStep({
   onResend: () => void
   resending: boolean
   resendError: unknown
+  /** Wrong patient, or they declined: back to the search. */
+  onChangePatient: () => void
 }) {
   const { t } = useTranslation()
   const now = useNow(1000)
@@ -165,6 +171,9 @@ function CodeStep({
       {resendError != null && !resending && <FormError error={resendError} />}
 
       <div className="flex flex-col-reverse justify-center gap-2 sm:flex-row">
+        <Button variant="ghost" onClick={onChangePatient} disabled={verify.isPending}>
+          {t('doctor.find.changePatient')}
+        </Button>
         {/* No new code while one is being checked: it would leave the patient with two. */}
         <Button variant="ghost" onClick={onResend} disabled={resending || verify.isPending}>
           {resending ? t('doctor.find.sending') : t('doctor.find.resend')}
@@ -195,6 +204,11 @@ export function FindPatientPage() {
   const [request, setRequest] = useState<PendingCode | null>(null)
   // The emergency reason, kept so a new nominee code can be sent with it.
   const [emergencyReason, setEmergencyReason] = useState('')
+  // What is in the search box now. Once it no longer names the patient shown (a new UHID
+  // half-typed, say), that result and its "send code" are hidden: never act on the old one.
+  const [typed, setTyped] = useState<{ q: string; value: string } | null>(null)
+  const sameAsQuery = (value: string) => JSON.stringify(parseIdentifier(value)) === JSON.stringify(query)
+  const stale = typed !== null && typed.q === q && q !== '' && !sameAsQuery(typed.value)
 
   const search = useQuery({
     queryKey: doctorKeys.search(q),
@@ -276,9 +290,12 @@ export function FindPatientPage() {
             onResend={() => (request.nominees ? resendNominee.mutate() : send.mutate())}
             resending={request.nominees ? resendNominee.isPending : send.isPending}
             resendError={request.nominees ? resendNominee.error : send.error}
+            onChangePatient={startOver}
           />
         ) : (
           <div className="space-y-6">
+            {/* Change events bubble: this hears the search box without reaching into it. */}
+            <div onChange={(e) => setTyped({ q, value: (e.target as HTMLInputElement).value ?? '' })}>
             <PatientSearchForm
               key={q}
               initial={q}
@@ -290,6 +307,7 @@ export function FindPatientPage() {
                 setParams({ q: value })
               }}
             />
+            </div>
             {/* v2: an unconscious or unaccompanied patient, found by face, then the usual emergency options. */}
             {!q && (
               <FaceSearch
@@ -301,15 +319,15 @@ export function FindPatientPage() {
               />
             )}
 
-            {query && search.isPending && <LoadingBlock lines={3} />}
-            {notFound && (
+            {!stale && query && search.isPending && <LoadingBlock lines={3} />}
+            {!stale && notFound && (
               <p role="alert" className="rounded-xl bg-surface-soft px-4 py-3 text-sm font-semibold text-slate">
                 {t('clinical.search.notFound')}
               </p>
             )}
-            {search.isError && !notFound && <ErrorState error={search.error} onRetry={() => void search.refetch()} />}
+            {!stale && search.isError && !notFound && <ErrorState error={search.error} onRetry={() => void search.refetch()} />}
 
-            {patient && (
+            {patient && !stale && (
               <section aria-label={patient.fullName} className="space-y-5 rounded-2xl border border-line p-5">
                 {viaFace && (
                   <div role="status" className="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3">

@@ -34,7 +34,7 @@ interface CommandSheetProps {
   open: boolean
   onClose: () => void
   role: 'patient' | 'doctor'
-  /** Start listening as soon as it opens (the microphone button), or wait for typing (Ctrl+K). */
+  /** Start listening as soon as it opens (a microphone button), or wait for typing (the bar, Ctrl+K). */
   listenOnOpen: boolean
 }
 
@@ -131,7 +131,9 @@ export function CommandSheet({ open, onClose, role, listenOnOpen }: CommandSheet
 
   const act = (result: CommandResult) => {
     if (result.kind === 'go') {
-      if (result.reply) toast.info(result.reply)
+      // The new page is the answer; a message on top of it would only cover its buttons.
+      // Only when it is the page already on screen does nothing visibly change.
+      if (result.reply && result.to === pathname) toast.info(result.reply)
       go(result.to, result.question)
       return
     }
@@ -161,7 +163,7 @@ export function CommandSheet({ open, onClose, role, listenOnOpen }: CommandSheet
     onClose()
   }
 
-  // The microphone button opens it listening; Ctrl+K opens it ready to type.
+  // A microphone button opens it listening; the header bar and Ctrl+K open it ready to type.
   useEffect(() => {
     if (!open) return
     if (listenOnOpen && speech.supported) speech.start()

@@ -23,6 +23,8 @@ const FRESH_MS = 20_000
 
 function PatientSummary({ patient }: { patient: LabSearchResult }) {
   const { t } = useTranslation()
+  const lang = useLanguage()
+  const age = patient.age ?? null
   const gender =
     patient.gender === 'male' || patient.gender === 'female' || patient.gender === 'other' ? t(`clinical.${patient.gender}`) : null
   return (
@@ -34,6 +36,7 @@ function PatientSummary({ patient }: { patient: LabSearchResult }) {
         <h2 className="wrap-break-word text-lg font-black text-ink">{patient.fullName}</h2>
         <p className="flex flex-wrap gap-x-3 text-sm text-slate">
           <span className="whitespace-nowrap font-mono">{patient.uhid}</span>
+          {age !== null && <span className="whitespace-nowrap">{t('lab.upload.age', { age: formatNumber(age, lang) })}</span>}
           {gender && <span>{gender}</span>}
           <span className="whitespace-nowrap">
             {t('lab.upload.phone')}: <span className="font-mono">{patient.phone}</span>

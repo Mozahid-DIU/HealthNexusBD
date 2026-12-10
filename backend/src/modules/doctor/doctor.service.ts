@@ -8,6 +8,7 @@ import { notifyNewRecord } from '../../services/notifications.ts'
 import { getActiveAccessSession } from '../consent/consent.service.ts'
 import { deidentifyNote, generateSummary } from '../../services/ai.ts'
 import { readReportFile } from '../../services/reportFiles.ts'
+import { ageInYears } from '../../utils/age.ts'
 import type { CreateRecordInput, ListQuery, PrescriptionInput, SearchQuery } from './doctor.schema.ts'
 
 export function asStringArray(value: unknown): string[] {
@@ -80,6 +81,9 @@ export async function searchPatient(userId: string, query: SearchQuery, ip?: str
     uhid: patient.uhid,
     fullName: patient.fullName,
     gender: patient.gender,
+    // With name and gender, the age confirms it is the right person before asking for
+    // consent. Only the age: the date of birth itself is shown after consent.
+    age: ageInYears(patient.dateOfBirth),
     phone: maskPhone(patient.user.phone),
     // Read-only emergency access is not consent: the doctor may still ask for it.
     hasActiveConsent: Boolean(session) && session?.kind !== 'emergency',

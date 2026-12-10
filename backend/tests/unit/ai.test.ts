@@ -71,6 +71,28 @@ describe('AI summary — Gemini mode', () => {
     expect(body).not.toMatch(/BD-\d{4}-\d{5}|01\d{9}|\bNID\b/)
   })
 
+  it('tells Gemini to state only recorded facts, never assumed lifestyle or negatives', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => geminiReply('{"summary":"ok"}'))
+    vi.stubGlobal('fetch', fetchMock)
+    env.GEMINI_API_KEY = 'test-key'
+
+    await generateSummary({ ...ctx, allergies: [], chronic: [] })
+    await generateOverview({
+      age: null, gender: null, allergies: [], chronic: [], totalVisits: 1, currentMedications: [], labTests: [],
+      visits: [{ month: '2026-11', diagnosis: 'Fever', symptoms: [], medications: [] }],
+    })
+
+    for (const [, init] of fetchMock.mock.calls) {
+      const body = String(init.body)
+      expect(body).toContain('State ONLY facts written in the case below')
+      expect(body).toMatch(/Never state a negative \(e\.g\. \\"non-smoker\\"/)
+      // An empty list means nothing is on record ("none known"), not a confirmed absence.
+      expect(body).toContain('Known allergies: none known')
+      expect(body).toContain('Chronic conditions: none recorded')
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2) // one summary, one overview
+  })
+
   it('falls back to the rule-based summary when Gemini fails', async () => {
     stubGemini(new Response('quota exceeded', { status: 429 }))
 

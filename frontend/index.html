@@ -13,10 +13,38 @@
       name="description"
       content="HealthNexus BD — a secure, AI-powered unified health record platform for Bangladesh."
     />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400..900&display=swap"
+    />
     <title>HealthNexus BD</title>
+    <style>
+      /* The Android app shows its splash before any JavaScript runs; React takes it over. */
+      #boot-splash { display: none }
+      html.is-app #boot-splash {
+        position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column;
+        align-items: center; justify-content: center;
+        background: radial-gradient(circle at 50% 42%, #eaf3ff 0%, #ffffff 62%);
+        font-family: system-ui, sans-serif;
+      }
+      #boot-splash p { margin: 24px 0 0; font-size: 24px; font-weight: 900; color: #0f1b2d; letter-spacing: -0.02em }
+      #boot-splash span { color: #0d9488 }
+    </style>
+    <script>
+      if (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) {
+        document.documentElement.classList.add('is-app')
+      }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="boot-splash" aria-hidden="true">
+        <img src="/brand/shield.png" alt="" width="103" height="112" />
+        <p>HealthNexus <span>BD</span></p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

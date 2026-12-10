@@ -21,15 +21,24 @@ describe('format', () => {
     expect(formatDate('2026-03-11T00:00:00.000Z', 'en', { dateOnly: true })).toBe('11 Mar 2026')
   })
 
-  it('formats date and time on a 24-hour clock', () => {
-    expect(formatDateTime(LATE_NIGHT_UTC, 'en')).toMatch(/11 Mar 2026.*02:30/)
-    expect(formatDateTime('2026-11-10T16:13:00Z', 'en')).toMatch(/22:13/)
+  it('formats date and time on a 12-hour clock, in Dhaka time', () => {
+    expect(formatDateTime(LATE_NIGHT_UTC, 'en')).toMatch(/^11 Mar 2026, 2:30\sAM$/)
+    expect(formatDateTime('2026-11-10T16:13:00Z', 'en')).toMatch(/^10 Nov 2026, 10:13\sPM$/)
+    // Midnight and noon read as 12, not 0.
+    expect(formatDateTime('2026-11-10T18:05:00Z', 'en')).toMatch(/12:05\sAM$/)
+    expect(formatDateTime('2026-11-10T06:05:00Z', 'en')).toMatch(/12:05\sPM$/)
   })
 
-  it('never mixes Latin AM/PM into Bangla times', () => {
-    const bn = formatDateTime('2026-11-10T16:13:00Z', 'bn')
-    expect(bn).toMatch(/২২:১৩/)
-    expect(bn).not.toMatch(/[A-Za-z]/)
+  it('says the part of the day in Bangla instead of a Latin AM/PM', () => {
+    const night = formatDateTime('2026-11-10T16:13:00Z', 'bn')
+    expect(night).toMatch(/রাত ১০:১৩$/)
+    expect(night).not.toMatch(/[A-Za-z]/)
+    expect(formatDateTime(LATE_NIGHT_UTC, 'bn')).toMatch(/রাত ২:৩০$/)
+    expect(formatDateTime('2026-11-09T23:00:00Z', 'bn')).toMatch(/ভোর ৫:০০$/)
+    expect(formatDateTime('2026-11-10T03:45:00Z', 'bn')).toMatch(/সকাল ৯:৪৫$/)
+    expect(formatDateTime('2026-11-10T06:05:00Z', 'bn')).toMatch(/দুপুর ১২:০৫$/)
+    expect(formatDateTime('2026-11-10T10:30:00Z', 'bn')).toMatch(/বিকেল ৪:৩০$/)
+    expect(formatDateTime('2026-11-10T13:00:00Z', 'bn')).toMatch(/সন্ধ্যা ৭:০০$/)
   })
 
   it('formats a long date with the weekday, in Dhaka time', () => {

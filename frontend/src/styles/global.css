@@ -1,6 +1,6 @@
-/* Inter for Latin text; Noto Sans Bengali (variable 400–900) for Bangla. Google's unicode-range
-   means the Bengali font is only downloaded when Bangla text is actually on the page. */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Noto+Sans+Bengali:wght@400..900&display=swap');
+/* Fonts (Inter for Latin, Noto Sans Bengali for Bangla) load from <link> tags in
+   index.html, with preconnect, so they no longer wait for this stylesheet first. Google's
+   unicode-range means the Bengali font is only downloaded when Bangla is on the page. */
 @import 'tailwindcss';
 
 /* ── Design tokens (from the HealthNexus BD design language) ───────────── */

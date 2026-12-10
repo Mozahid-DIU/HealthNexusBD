@@ -6,6 +6,8 @@ import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Feedback'
 import { translateApiError } from '@/lib/errors'
 import { toast } from '@/stores/toast'
+import { IS_APP } from '@/lib/platform'
+import { PdfPages } from './PdfPages'
 
 interface ReportFileActionsProps {
   /** Fetches the decrypted PDF (protected endpoints need the auth header, so no plain link). */
@@ -14,13 +16,22 @@ interface ReportFileActionsProps {
   title: string
 }
 
+/**
+ * Phones, tablets and the Android app show an embedded PDF as a blank box, so there the
+ * viewer draws the pages itself (PdfPages). The app's WebView can't save blob files
+ * either, so it offers no Download button.
+ */
+const NO_EMBED_QUERY = '(pointer: coarse), (max-width: 639px)'
+const canEmbedPdf = () => !IS_APP && (typeof window.matchMedia !== 'function' || !window.matchMedia(NO_EMBED_QUERY).matches)
+
 function safeFileName(name: string): string {
   return `${name.replace(/[^\p{L}\p{N}._-]+/gu, '_').slice(0, 80) || 'report'}.pdf`
 }
 
 /**
- * "View" (in-page viewer) and "Download" for an encrypted lab report. The PDF lives in
- * a short-lived object URL that is revoked as soon as it is no longer shown.
+ * "View" (in-page viewer; on phones, the device's own PDF app) and "Download" for an
+ * encrypted lab report. The PDF lives in a short-lived object URL that is revoked as soon
+ * as it is no longer shown.
  */
 export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) {
   const { t } = useTranslation()
@@ -42,8 +53,9 @@ export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) 
     }
   }, [])
 
-  const load = async (mode: 'view' | 'download') => {
-    setBusy(mode)
+  const load = async (requested: 'view' | 'download') => {
+    const mode = requested
+    setBusy(requested)
     try {
       const blob = await fetchFile()
       if (!mounted.current) return
@@ -79,7 +91,7 @@ export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) 
         >
           {busy === 'view' ? <Spinner label={t('files.opening')} /> : <><Eye aria-hidden className="h-4 w-4" />{t('files.view')}</>}
         </Button>
-        <Button
+        {!IS_APP && <Button
           size="sm"
           variant="ghost"
           onClick={() => void load('download')}
@@ -89,7 +101,7 @@ export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) 
         >
           <Download aria-hidden className="h-4 w-4" />
           {t('files.download')}
-        </Button>
+        </Button>}
       </div>
 
       <Modal
@@ -98,7 +110,7 @@ export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) 
         title={title}
         size="lg"
         footer={
-          viewUrl && (
+          viewUrl && !IS_APP && (
             <a
               href={viewUrl}
               download={safeFileName(title)}
@@ -110,12 +122,15 @@ export function ReportFileActions({ fetchFile, title }: ReportFileActionsProps) 
           )
         }
       >
-        {viewUrl && (
-          <>
-            <iframe src={viewUrl} title={title} className="h-[65vh] w-full rounded-lg border border-line" />
-            <p className="mt-3 text-xs text-slate">{t('files.viewerFallback')}</p>
-          </>
-        )}
+        {viewUrl &&
+          (canEmbedPdf() ? (
+            <>
+              <iframe src={viewUrl} title={title} className="h-[65vh] w-full rounded-lg border border-line" />
+              <p className="mt-3 text-xs text-slate">{t('files.viewerFallback')}</p>
+            </>
+          ) : (
+            <PdfPages url={viewUrl} title={title} />
+          ))}
       </Modal>
     </>
   )

@@ -48,6 +48,7 @@ function useApplications(kind: Kind, status: AccountStatus, page: number) {
     registryLabel: t('admin.verify.bmdcRegistry'),
     registry: d.registry && { name: d.registry.fullName, detail: d.registry.specialization },
     emergencyDept: d.isEmergencyDept ?? false,
+    rejection: d.rejection ?? null,
   })
   const fromLab = (l: LabApplication): Application => ({
     id: l.id,
@@ -60,6 +61,7 @@ function useApplications(kind: Kind, status: AccountStatus, page: number) {
     account: l.account,
     registryLabel: t('admin.verify.dghsRegistry'),
     registry: l.registry && { name: l.registry.centerName, detail: l.registry.address },
+    rejection: l.rejection ?? null,
   })
   const query = kind === 'doctor' ? doctors : labs
   const items = kind === 'doctor' ? (doctors.data?.data ?? []).map(fromDoctor) : (labs.data?.data ?? []).map(fromLab)

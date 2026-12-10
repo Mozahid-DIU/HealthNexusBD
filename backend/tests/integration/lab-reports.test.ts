@@ -78,6 +78,13 @@ describe('lab patient search', () => {
     expect(res.body.data).toHaveProperty('gender')
   })
 
+  it('gives the date of birth, so the counter can check the age', async () => {
+    await prisma.patient.update({ where: { id: patient.patient.id }, data: { dateOfBirth: new Date('1988-11-20') } })
+    const res = await search()
+    expect(res.body.data.age).toEqual(expect.any(Number))
+    expect(res.body.data).not.toHaveProperty('dateOfBirth')
+  })
+
   it('finds the patient by mobile number too', async () => {
     const phone = (await prisma.user.findUniqueOrThrow({ where: { id: patient.user.id } })).phone
     const res = await search(`phone=${phone}`)

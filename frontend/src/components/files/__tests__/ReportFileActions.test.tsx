@@ -30,3 +30,22 @@ describe('ReportFileActions', () => {
     expect(create).not.toHaveBeenCalled()
   })
 })
+
+vi.mock('../PdfPages', () => ({ PdfPages: ({ url }: { url: string }) => <p>pages of {url}</p> }))
+
+describe('ReportFileActions on a phone', () => {
+  it('draws the pages itself instead of an iframe (Android shows a blank frame)', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({ ...original(query), matches: true })) as typeof window.matchMedia
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:phone')
+    try {
+      const { container } = render(<ReportFileActions title="CBC" fetchFile={async () => new Blob(['%PDF'])} />)
+      await userEvent.click(screen.getByRole('button', { name: 'View: CBC' }))
+
+      expect(await screen.findByText('pages of blob:phone')).toBeInTheDocument()
+      expect(container.ownerDocument.querySelector('iframe')).toBeNull()
+    } finally {
+      window.matchMedia = original
+    }
+  })
+})

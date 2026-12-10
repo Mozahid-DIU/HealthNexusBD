@@ -139,9 +139,21 @@ const SYSTEM = [
 /** Record text cannot close its own tag and pose as an instruction. */
 const fence = (text: string) => text.replace(/<\/?(source|question)\b/gi, '< $1')
 
+/** Any Bengali-script letter: the doctor asked in Bangla (mixed with English terms or not). */
+export const isBanglaQuestion = (question: string): boolean => /[\u0980-\u09FF]/.test(question)
+
+/**
+ * The answer language, decided here rather than left to the model, which tends to follow
+ * the (usually English) record instead of the question.
+ */
+export const answerLanguageRule = (question: string): string =>
+  isBanglaQuestion(question)
+    ? 'The question is in Bangla: write "answer" in Bangla (বাংলা), keeping medicine and test names as written in the sources.'
+    : 'The question is in English: write "answer" in English.'
+
 function prompt(question: string, sources: Chunk[]): string {
   const listed = sources.map((c, i) => `<source n="${i + 1}" kind="${c.kind}" date="${day(c.date)}">\n${fence(c.text)}\n</source>`).join('\n')
-  return `${listed}\n<question>\n${fence(question)}\n</question>`
+  return `${listed}\n<question>\n${fence(question)}\n</question>\n${answerLanguageRule(question)}`
 }
 
 /** "[1, 2]" and "[1-3]" written as "[1][2]" and "[1][2][3]" (ranges capped at 10 numbers). */
@@ -214,7 +226,8 @@ export async function writeAnswer(question: string, sources: Chunk[]): Promise<C
   if (sources.length === 0) return { mode: 'ai', found: false, answer: '', citations: [] }
   if (!isGeminiConfigured()) return searchOnly(sources)
   try {
-    const { answer } = await geminiJson({ system: SYSTEM, contents: prompt(question, sources), temperature: 0 })
+    const system = `${SYSTEM}\n${answerLanguageRule(question)}`
+    const { answer } = await geminiJson({ system, contents: prompt(question, sources), temperature: 0 })
     if (answer.found !== true) return notFound(typeof answer.answer === 'string' ? answer.answer : '')
     const found = typeof answer.answer === 'string'
     const checked = found ? checkCitations(answer.answer as string, sources.length) : { text: '', used: [] }

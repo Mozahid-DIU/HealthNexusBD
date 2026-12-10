@@ -4,6 +4,7 @@ import { AppError } from '../../utils/AppError.ts'
 import { getPagination } from '../../utils/pagination.ts'
 import { writeAudit } from '../../utils/audit.ts'
 import { emergencyCounts } from './admin.emergency.ts'
+import { latestRejections, targetSearch, withTargetNames } from './admin.audit.ts'
 import type {
   AuditQuery,
   ListUsersQuery,
@@ -81,6 +82,7 @@ export async function listDoctors(query: VerificationQuery) {
     select: { bmdcNumber: true, fullName: true, specialization: true },
   })
   const inRegistry = new Map(registry.map((r) => [r.bmdcNumber, { fullName: r.fullName, specialization: r.specialization }]))
+  const rejections = await latestRejections('doctor', rows.map((d) => ({ id: d.id, account: d.user })))
 
   const data = rows.map((d) => ({
     id: d.id,
@@ -92,6 +94,7 @@ export async function listDoctors(query: VerificationQuery) {
     isEmergencyDept: d.isEmergencyDept,
     account: d.user,
     registry: inRegistry.get(d.bmdcNumber) ?? null,
+    rejection: rejections.get(d.id) ?? null,
   }))
 
   return { data, meta: { total, page, limit } }
@@ -176,6 +179,7 @@ export async function listLabs(query: VerificationQuery) {
     select: { licenseNumber: true, centerName: true, address: true },
   })
   const inRegistry = new Map(registry.map((r) => [r.licenseNumber, { centerName: r.centerName, address: r.address }]))
+  const rejections = await latestRejections('lab', rows.map((l) => ({ id: l.id, account: l.user })))
 
   const data = rows.map((l) => ({
     id: l.id,
@@ -185,6 +189,7 @@ export async function listLabs(query: VerificationQuery) {
     isApproved: l.isApproved,
     account: l.user,
     registry: inRegistry.get(l.licenseNumber) ?? null,
+    rejection: rejections.get(l.id) ?? null,
   }))
 
   return { data, meta: { total, page, limit } }
@@ -330,6 +335,8 @@ export async function setUserSuspension(
 
 export async function listAudit(query: AuditQuery) {
   const { skip, take, page, limit } = getPagination(query)
+  // Also finds admin actions by whom they were done to ("Ritu" finds her approval).
+  const byTarget = query.q ? await targetSearch(userSearch(query.q)) : []
   const where: Prisma.AuditLogWhereInput = {
     ...(query.action ? { action: query.action } : query.exclude ? { action: { not: query.exclude } } : {}),
     ...(query.q
@@ -338,6 +345,7 @@ export async function listAudit(query: AuditQuery) {
             { actor: { email: like(query.q) } },
             { actor: { phone: like(query.q) } },
             { patient: { is: { OR: [{ uhid: like(query.q) }, { fullName: like(query.q) }] } } },
+            ...byTarget,
           ],
         }
       : {}),
@@ -363,5 +371,5 @@ export async function listAudit(query: AuditQuery) {
     }),
   ])
 
-  return { data: rows, meta: { total, page, limit } }
+  return { data: await withTargetNames(rows), meta: { total, page, limit } }
 }

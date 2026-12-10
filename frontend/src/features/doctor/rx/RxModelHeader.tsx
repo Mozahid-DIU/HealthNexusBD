@@ -24,6 +24,9 @@ function AboutModel({ id }: { id: string }) {
 
   return (
     <div id={id} className="mt-4 border-t border-line pt-4">
+      <p className="mb-3 text-xs leading-relaxed text-body">
+        {t('doctor.visit.quickModelLine', { base: MODEL_FACTS.base, brands: formatNumber(MODEL_FACTS.brands, lang) })}
+      </p>
       <div className="grid gap-2.5 sm:grid-cols-3">
         <Fact value={pct(MODEL_FACTS.fieldAccuracy)} label={t('doctor.visit.quickFactFields')} />
         <Fact
@@ -60,10 +63,9 @@ function AboutModel({ id }: { id: string }) {
   )
 }
 
-/** The band at the top of the quick entry: which model reads the lines, and its record. */
+/** The band at the top of the quick entry: which model reads the lines; its record is behind a disclosure. */
 export function RxModelHeader({ titleId }: { titleId: string }) {
   const { t } = useTranslation()
-  const lang = useLanguage()
   const [open, setOpen] = useState(false)
   const aboutId = useId()
 
@@ -80,9 +82,8 @@ export function RxModelHeader({ titleId }: { titleId: string }) {
               {t('doctor.visit.quickPoweredBy', { model: MODEL_FACTS.name })}
             </span>
           </h3>
-          <p className="mt-1 text-xs leading-relaxed text-slate">
-            {t('doctor.visit.quickModelLine', { base: MODEL_FACTS.base, brands: formatNumber(MODEL_FACTS.brands, lang) })}
-          </p>
+          {/* One line on how to use it; how the model was made sits under "About the model". */}
+          <p className="mt-1 text-xs leading-relaxed text-slate">{t('doctor.visit.quickModelShort')}</p>
         </div>
         <button
           type="button"

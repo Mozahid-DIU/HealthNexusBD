@@ -131,6 +131,17 @@ export function minutesLeft(expiresAt: string, now: number = Date.now()): number
   return Math.max(0, Math.ceil((end - now) / 60_000))
 }
 
+/**
+ * The patient's own mobile shown safely ("018…07"), in the reader's digits; null when
+ * it is not a full Bangladeshi number.
+ */
+export function maskedPhone(phone: string | null | undefined, lang: Language): string | null {
+  const digits = typeof phone === 'string' ? phone.replace(/\D/g, '') : ''
+  if (!/^01\d{9}$/.test(digits)) return null
+  const masked = `${digits.slice(0, 3)}…${digits.slice(-2)}`
+  return lang === 'bn' ? masked.replace(/\d/g, (d) => '০১২৩৪৫৬৭৮৯'[Number(d)]) : masked
+}
+
 /** Defensive: JSON columns from the API are arrays in practice, but never trust shape. */
 export function asList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []

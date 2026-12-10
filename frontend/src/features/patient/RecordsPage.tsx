@@ -63,9 +63,10 @@ export function RecordsPage() {
                       <span className="block truncate text-[15px] font-bold text-ink">
                         {r.diagnosis ?? t('patient.records.untitled')}
                       </span>
-                      <span className="mt-0.5 block truncate text-sm text-slate">
+                      <span className="mt-0.5 block text-sm font-semibold text-body">{formatDate(r.createdAt, lang)}</span>
+                      <span className="block truncate text-sm text-slate">
                         {t('patient.records.by', { name: r.doctor?.fullName ?? t('patient.records.unknownDoctor') })}
-                        {r.doctor?.specialization ? ` · ${r.doctor.specialization}` : ''} · {formatDate(r.createdAt, lang)}
+                        {r.doctor?.specialization ? ` · ${r.doctor.specialization}` : ''}
                       </span>
                       <span className="mt-2 flex flex-wrap gap-2">
                         {medicines > 0 && (

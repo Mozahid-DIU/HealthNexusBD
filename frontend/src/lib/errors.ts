@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
-import type { TranslationKey } from '@/i18n'
+import { i18n, isLanguage, type TranslationKey } from '@/i18n'
+import { formatNumber } from './format'
 import { ApiError } from './api'
 
 const BY_CODE: Partial<Record<NonNullable<ApiError['code']>, TranslationKey>> = {
@@ -60,7 +61,11 @@ export function translateApiError(error: unknown, t: TFunction): string {
   if (message.startsWith('errors.')) return t(message as TranslationKey)
 
   const attempts = message.match(/^Invalid code\. (\d+) attempt/i)
-  if (attempts) return t('errors.invalidCodeAttempts', { count: Number(attempts[1]) })
+  if (attempts) {
+    const count = Number(attempts[1])
+    // `count` picks the plural; `n` is the number in the reader's digits (৪ in Bangla).
+    return t('errors.invalidCodeAttempts', { count, n: formatNumber(count, isLanguage(i18n.language) ? i18n.language : 'en') })
+  }
 
   if (/already exists/i.test(message)) {
     const field = DUPLICATE_FIELD.find(([re]) => re.test(message))

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation } from '@tanstack/react-query'
@@ -16,7 +16,7 @@ import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { SlowServerHint } from '@/components/ui/SlowServerHint'
 import { wakeServer } from '@/lib/api'
-import { ADMIN_LOGIN_URL, leaveTo } from '@/lib/sites'
+import { ADMIN_LOGIN_URL } from '@/lib/sites'
 
 export function LoginPage() {
   useEffect(wakeServer, [])
@@ -25,6 +25,8 @@ export function LoginPage() {
   const location = useLocation()
   const setAuth = useAuthStore((s) => s.setAuth)
   const signOutReason = useSignOutReason()
+  // Set when an admin signs in here: they are pointed to the console, not sent there silently.
+  const [adminElsewhere, setAdminElsewhere] = useState(false)
 
   const {
     register,
@@ -34,10 +36,11 @@ export function LoginPage() {
 
   const mutation = useMutation({
     mutationFn: (values: LoginValues) => authApi.login(values),
+    onMutate: () => setAdminElsewhere(false),
     onSuccess: ({ data }) => {
       // Admins work in the separate admin console: no admin session on the public site.
       if (data.user.role === 'admin') {
-        leaveTo(ADMIN_LOGIN_URL)
+        setAdminElsewhere(true)
         return
       }
       setAuth(data.user, data.accessToken, data.refreshToken)
@@ -59,7 +62,7 @@ export function LoginPage() {
       }
     >
       <form onSubmit={handleSubmit((v) => mutation.mutate(v))} className="space-y-4" noValidate>
-        {signOutReason && !mutation.isError && (
+        {signOutReason && !mutation.isError && !adminElsewhere && (
           <div
             role="status"
             className={`rounded-xl border px-4 py-3 text-sm font-medium ${
@@ -72,6 +75,17 @@ export function LoginPage() {
           </div>
         )}
         {mutation.isError && <FormError error={mutation.error} />}
+        {adminElsewhere && (
+          <div role="status" className="rounded-xl border border-brand/20 bg-brand/5 px-4 py-3 text-sm text-ink">
+            <p className="font-medium">{t('auth.login.adminElsewhere')}</p>
+            <a
+              href={ADMIN_LOGIN_URL}
+              className="mt-2.5 inline-flex items-center justify-center rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            >
+              {t('auth.login.openAdmin')}
+            </a>
+          </div>
+        )}
 
         <Input
           label={t('auth.login.identifierLabel')}

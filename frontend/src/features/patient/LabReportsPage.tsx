@@ -11,6 +11,7 @@ import { useLanguage } from '@/i18n/useLanguage'
 import { formatDate } from '@/lib/format'
 import { patientApi, patientKeys } from './api'
 import { useClampPage, usePageParam } from '@/lib/usePageParam'
+import { ExplainLink } from './assistant/ExplainLink'
 
 export function LabReportsPage() {
   const { t } = useTranslation()
@@ -68,7 +69,10 @@ export function LabReportsPage() {
                     {t('files.uploaded', { date: formatDate(report.uploadedAt, lang) })}
                   </p>
                 </div>
-                <ReportFileActions title={report.testName} fetchFile={() => patientApi.labReportFile(report)} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ReportFileActions title={report.testName} fetchFile={() => patientApi.labReportFile(report)} />
+                  <ExplainLink attachment={{ kind: 'labReport', id: report.id, title: report.testName }} />
+                </div>
               </li>
             ))}
           </ul>

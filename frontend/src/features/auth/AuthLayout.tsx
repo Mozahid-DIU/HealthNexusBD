@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Logo } from '@/components/brand/icons'
 import { LanguageToggle } from '@/components/i18n/LanguageToggle'
@@ -72,9 +73,13 @@ export function AuthLayout({ title, subtitle, children, footer, width = 'default
             HealthNexus <span className="text-teal">BD</span>
           </span>
         </Link>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-3 sm:gap-4">
           <LanguageToggle />
-          <Link to="/" className="hidden text-sm font-medium text-slate transition hover:text-brand sm:inline">
+          <Link
+            to="/"
+            className="inline-flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium text-slate transition hover:text-brand focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          >
+            <ArrowLeft aria-hidden className="h-4 w-4 sm:hidden" />
             {t('common.home')}
           </Link>
         </div>

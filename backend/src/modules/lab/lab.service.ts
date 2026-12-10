@@ -5,6 +5,7 @@ import { auditPatientSearch, writeAudit } from '../../utils/audit.ts'
 import { cleanTestName, testKey } from '../../utils/testName.ts'
 import { discardReportFile, readReportFile, storeReportFile } from '../../services/reportFiles.ts'
 import { notifyLabReportReady } from '../../services/notifications.ts'
+import { ageInYears } from '../../utils/age.ts'
 import type { ListQuery, SearchQuery, UploadReportInput } from './lab.schema.ts'
 
 /** Resolve the calling lab and ensure the account is approved/active. */
@@ -89,12 +90,13 @@ export async function searchPatient(userId: string, query: SearchQuery, ip?: str
   await auditPatientSearch(userId, patient.id, ip)
 
   // Labs see ONLY the prescribed tests — never the patient's clinical history. The
-  // masked phone and gender let the counter confirm they have the right person.
+  // masked phone, gender and age let the counter confirm they have the right person.
   return {
     patientId: patient.id,
     uhid: patient.uhid,
     fullName: patient.fullName,
     gender: patient.gender,
+    age: ageInYears(patient.dateOfBirth),
     phone: maskPhone(patient.user.phone),
     prescribedTests: tests,
   }

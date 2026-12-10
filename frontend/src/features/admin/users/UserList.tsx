@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Lock, ShieldOff, ShieldCheck } from 'lucide-react'
+import { BadgeCheck, ClipboardCheck, Lock, ShieldOff, ShieldCheck } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { useLanguage } from '@/i18n/useLanguage'
 import { formatDate, initials } from '@/lib/format'
@@ -8,6 +8,8 @@ import type { Role } from '@/types/api'
 import type { AccountStatus, AdminUser } from '../types'
 
 const STATUS_TONE: Record<AccountStatus, BadgeTone> = { pending: 'warning', active: 'success', suspended: 'danger' }
+const LINK_ACTION =
+  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/6 focus-visible:outline-2 focus-visible:outline-brand'
 const ROLE_TONE: Record<Role, BadgeTone> = { patient: 'brand', doctor: 'teal', lab: 'neutral', admin: 'neutral' }
 
 /** The name to show for any account, and the identifier staff know it by. */
@@ -30,17 +32,30 @@ function Action({ user, onToggle }: { user: AdminUser; onToggle: (user: AdminUse
       </span>
     )
   }
+  const labQuery = user.role === 'lab' ? 'type=lab&' : ''
+  // A doctor or lab waiting for approval is decided in Verifications, not suspended here.
+  if (user.status === 'pending' && (user.role === 'doctor' || user.role === 'lab')) {
+    return (
+      <Link
+        to={`/admin/verifications${user.role === 'lab' ? '?type=lab' : ''}`}
+        aria-label={t('admin.users.reviewFor', { name })}
+        className={LINK_ACTION}
+      >
+        <ClipboardCheck aria-hidden className="h-3.5 w-3.5" />
+        {t('admin.users.review')}
+      </Link>
+    )
+  }
   const suspended = user.status === 'suspended'
   // A doctor or lab that was never verified is decided in Verifications (with the
   // registry check), never switched on from here.
   const unverified = user.doctor?.isBmdcVerified === false || user.lab?.isApproved === false
   if (suspended && unverified) {
-    const type = user.role === 'lab' ? 'type=lab&' : ''
     return (
       <Link
-        to={`/admin/verifications?${type}status=suspended`}
+        to={`/admin/verifications?${labQuery}status=suspended`}
         aria-label={`${t('admin.users.verifyFirst')}: ${name}`}
-        className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/6 focus-visible:outline-2 focus-visible:outline-brand"
+        className={LINK_ACTION}
       >
         <BadgeCheck aria-hidden className="h-3.5 w-3.5" />
         {t('admin.users.verifyFirst')}
@@ -137,6 +152,7 @@ export function UserList({ users, onToggle }: { users: AdminUser[]; onToggle: (u
                   {id && <span className="font-mono">{id} · </span>}
                   {user.email ?? user.phone}
                 </p>
+                {user.email && <p className="text-xs text-slate">{user.phone}</p>}
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <Badge tone={ROLE_TONE[user.role]}>{t(`roles.${user.role}`)}</Badge>
                   <Badge tone={STATUS_TONE[user.status]}>{t(`status.${user.status}`)}</Badge>

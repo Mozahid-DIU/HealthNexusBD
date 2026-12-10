@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { validate } from '../../middleware/validate.ts'
 import { authenticate } from '../../middleware/auth.ts'
-import { authLimiter, refreshLimiter, smsCodeLimiter } from '../../middleware/rateLimit.ts'
+import { authLimiter, loginLimiter, refreshLimiter, smsCodeLimiter } from '../../middleware/rateLimit.ts'
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -32,7 +32,7 @@ export const authRouter = Router()
 authRouter.post('/register/phone', authLimiter, smsCodeLimiter, validate(registerPhoneSchema), registerPhoneController)
 authRouter.post('/register/phone/verify', authLimiter, validate(verifyRegisterPhoneSchema), verifyRegisterPhoneController)
 authRouter.post('/register', authLimiter, validate(registerSchema), registerController)
-authRouter.post('/login', authLimiter, validate(loginSchema), loginController)
+authRouter.post('/login', loginLimiter, validate(loginSchema), loginController)
 authRouter.post('/refresh', refreshLimiter, validate(refreshSchema), refreshController)
 authRouter.post('/logout', authenticate, logoutController)
 authRouter.get('/me', authenticate, meController)

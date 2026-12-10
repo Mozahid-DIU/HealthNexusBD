@@ -6,6 +6,7 @@ import { i18n } from '@/i18n'
 import { renderRoutes } from '@/test/render'
 import { envelope, mockApi } from '@/test/mockApi'
 import { useAuthStore } from '@/stores/auth'
+import { missingProfileSteps } from '../ProfileSetupCard'
 import type { AuthUser } from '@/types/api'
 import type {
   AuditEntry,
@@ -161,6 +162,34 @@ describe('patient overview', () => {
     expect(await screen.findByRole('link', { name: /Type 1 Diabetes/ })).toHaveAttribute('href', '/patient/records/r1')
     const unread = screen.getByRole('link', { name: /Unread notifications/ })
     expect(within(unread).getByText('1')).toBeInTheDocument()
+    expect(screen.getByText('Show this number to your doctor or lab')).toBeInTheDocument()
+  })
+
+  it('asks a new patient for what is missing from their profile, until dismissed', async () => {
+    backend({ 'GET /patient/profile': { body: envelope({ ...PROFILE, bloodGroup: null, allergies: [] }) } })
+    const { unmount } = renderRoutes(routes, '/patient')
+
+    const card = await screen.findByRole('region', { name: 'Finish your health profile' })
+    expect(within(card).getByText('Add your blood group')).toBeInTheDocument()
+    expect(within(card).getByText('Add any allergies (skip if you have none)')).toBeInTheDocument()
+    expect(within(card).getByText('Add an emergency nominee')).toBeInTheDocument()
+    expect(within(card).queryByText('Add your date of birth')).not.toBeInTheDocument()
+    expect(within(card).getByRole('link', { name: 'Complete profile' })).toHaveAttribute('href', '/patient/profile')
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Hide this' }))
+    expect(screen.queryByRole('region', { name: 'Finish your health profile' })).not.toBeInTheDocument()
+
+    // Stays hidden on the next visit.
+    unmount()
+    renderRoutes(routes, '/patient')
+    expect(await screen.findByText('BD-2026-01240')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Finish your health profile' })).not.toBeInTheDocument()
+  })
+
+  it('has no steps left once the profile is complete', () => {
+    const nominee = { id: 'nm1', name: 'Salma', relation: 'spouse', phone: '01799000001', verifiedAt: null, createdAt: '2026-12-05T00:00:00Z' }
+    expect(missingProfileSteps(PROFILE, [nominee])).toEqual([])
+    expect(missingProfileSteps({ ...PROFILE, dateOfBirth: null }, [])).toEqual(['patient.home.setupDob', 'patient.home.setupNominee'])
   })
 
   it('shows the unread count on the bell', async () => {
@@ -216,6 +245,9 @@ describe('medical records', () => {
     backend({ 'GET /patient/records/missing': { status: 404, body: { success: false, data: null, error: 'Record not found' } } })
     renderRoutes(routes, '/patient/records/missing')
     expect(await screen.findByText('This record could not be found.')).toBeInTheDocument()
+    // Retrying cannot bring a missing record back; the way out is the back link.
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to records' })).toBeInTheDocument()
   })
 
   it('shows an empty state when there are no records', async () => {
@@ -265,6 +297,15 @@ describe('consent center', () => {
     expect(screen.getByText('Follow-up consultation')).toBeInTheDocument()
     expect(screen.getByText('Dr. Tanvir Ahmed')).toBeInTheDocument()
     expect(screen.getByText(/2[45] min left/)).toBeInTheDocument()
+  })
+
+  it('tells the patient how to allow a request: give the code, sent to their masked phone', async () => {
+    backend()
+    renderRoutes(routes, '/patient/consent')
+
+    expect(
+      await screen.findByText('To allow, tell Dr. Ayesha Karim the 6-digit code we sent to 018…07.'),
+    ).toBeInTheDocument()
   })
 
   it('denies a request after confirmation', async () => {
@@ -411,6 +452,22 @@ describe('audit', () => {
     expect(await screen.findByText('Viewed your medical records')).toBeInTheDocument()
     expect(screen.getByText('Uploaded a lab report')).toBeInTheDocument()
     expect(screen.getByText('PathCare Diagnostics')).toBeInTheDocument()
+  })
+
+  it('groups the entries under day headings: today, yesterday, then the date', async () => {
+    const now = Date.now()
+    const entries: AuditEntry[] = [
+      { ...AUDIT[0], id: 't1', at: new Date(now).toISOString() },
+      { ...AUDIT[0], id: 'y1', at: new Date(now - 86_400_000).toISOString() },
+      { ...AUDIT[1], id: 'o1', at: '2026-11-02T06:00:00Z' },
+    ]
+    backend({ 'GET /patient/audit': { body: envelope(entries, META(3)) } })
+    renderRoutes(routes, '/patient/audit')
+
+    const today = await screen.findByRole('region', { name: 'Today' })
+    expect(within(today).getByText('Dr. Tanvir Ahmed')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Yesterday' })).getByText('Dr. Tanvir Ahmed')).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: /2 November 2026/ })).getByText('PathCare Diagnostics')).toBeInTheDocument()
   })
 })
 
@@ -580,7 +637,7 @@ describe('phone confirmation banner (accounts made before v2)', () => {
 })
 
 describe('emergency nominees (profile)', () => {
-  const PENDING_NOMINEE = { id: 'nm1', name: 'Salma Ahmed', relation: 'Wife', phone: '01799000001', verifiedAt: null, createdAt: '2026-12-05T00:00:00Z' }
+  const PENDING_NOMINEE = { id: 'nm1', name: 'Salma Ahmed', relation: 'spouse', phone: '01799000001', verifiedAt: null, createdAt: '2026-12-05T00:00:00Z' }
 
   it('adds a nominee, confirms them with the code sent to their phone, and removes them', async () => {
     let list: Array<typeof PENDING_NOMINEE | (Omit<typeof PENDING_NOMINEE, 'verifiedAt'> & { verifiedAt: string })> = []
@@ -603,13 +660,13 @@ describe('emergency nominees (profile)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: 'Add a nominee' }))
     await userEvent.type(screen.getByLabelText('Name'), 'Salma Ahmed')
-    await userEvent.type(screen.getByLabelText('Relation'), 'Wife')
+    await userEvent.selectOptions(screen.getByLabelText('Relation'), 'Husband or wife')
     await userEvent.type(screen.getByLabelText('Mobile number'), '01799000001')
     await userEvent.click(screen.getByRole('button', { name: 'Send code' }))
 
     expect(calls.find((c) => c.method === 'POST' && c.path === '/patient/nominees')!.body).toEqual({
       name: 'Salma Ahmed',
-      relation: 'Wife',
+      relation: 'spouse',
       phone: '01799000001',
     })
     expect(await screen.findByText('Waiting for code')).toBeInTheDocument()
@@ -619,8 +676,32 @@ describe('emergency nominees (profile)', () => {
     expect(await screen.findByText('Confirmed')).toBeInTheDocument()
     expect(calls.find((c) => c.path === '/patient/nominees/nm1/verify')!.body).toEqual({ code: '135790' })
 
+    expect(screen.getByText('· Husband or wife')).toBeInTheDocument()
+
+    // Removing asks first; cancelling keeps them.
     await userEvent.click(screen.getByRole('button', { name: 'Remove Salma Ahmed' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Salma Ahmed?' })
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Remove Salma Ahmed' }))
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Remove Salma Ahmed?' })).getByRole('button', { name: 'Remove' }))
     expect(await screen.findByText('Nominee removed')).toBeInTheDocument()
+    expect(calls.filter((c) => c.method === 'DELETE' && c.path === '/patient/nominees/nm1')).toHaveLength(1)
+  })
+
+  it('shows a known relation in the reader’s language, and older typed text unchanged', async () => {
+    const two = [
+      { ...PENDING_NOMINEE, verifiedAt: '2026-12-05T00:00:00Z' },
+      { ...PENDING_NOMINEE, id: 'nm2', name: 'Rafiq', relation: 'Cousin', phone: '01799000002', verifiedAt: '2026-12-05T00:00:00Z' },
+    ]
+    backend({ 'GET /patient/nominees': { body: envelope(two) } })
+    await i18n.changeLanguage('bn')
+    renderRoutes(routes, '/patient/profile')
+
+    expect(await screen.findByText('· স্বামী বা স্ত্রী')).toBeInTheDocument()
+    expect(screen.getByText('· Cousin')).toBeInTheDocument()
+    await i18n.changeLanguage('en')
   })
 
   it('checks the nominee form before sending anything', async () => {

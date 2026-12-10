@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Card, CardHeader } from '@/components/ui/Card'
 import { FormError } from '@/components/ui/FormError'
+import { ConfirmDialog } from '@/components/ui/Modal'
 import { toast } from '@/stores/toast'
 import { patientApi, patientKeys } from '@/features/patient/api'
 import { FaceCapture } from './FaceCapture'
@@ -19,6 +20,7 @@ export function FaceIdCard({ enrolled }: { enrolled: boolean }) {
   const queryClient = useQueryClient()
   const [agreed, setAgreed] = useState(false)
   const [capturing, setCapturing] = useState(false)
+  const [confirmingRemove, setConfirmingRemove] = useState(false)
   const refresh = () => queryClient.invalidateQueries({ queryKey: patientKeys.profile() })
 
   const enroll = useMutation({
@@ -36,6 +38,7 @@ export function FaceIdCard({ enrolled }: { enrolled: boolean }) {
       await refresh()
       toast.success(t('face.removed'))
     },
+    onSettled: () => setConfirmingRemove(false),
   })
 
   return (
@@ -54,9 +57,19 @@ export function FaceIdCard({ enrolled }: { enrolled: boolean }) {
             {t('face.onBody')}
           </p>
           {remove.isError && <FormError error={remove.error} />}
-          <Button variant="outline" size="sm" onClick={() => remove.mutate()} disabled={remove.isPending}>
+          <Button variant="outline" size="sm" onClick={() => setConfirmingRemove(true)} disabled={remove.isPending}>
             {t('face.remove')}
           </Button>
+          <ConfirmDialog
+            open={confirmingRemove}
+            tone="danger"
+            busy={remove.isPending}
+            title={t('face.removeTitle')}
+            description={t('face.removeBody')}
+            confirmLabel={t('face.remove')}
+            onCancel={() => setConfirmingRemove(false)}
+            onConfirm={() => remove.mutate()}
+          />
         </div>
       ) : capturing ? (
         <div className="mt-4 space-y-3">

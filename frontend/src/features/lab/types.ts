@@ -11,6 +11,9 @@ export interface LabSearchResult {
   uhid: string
   fullName: string
   gender: string | null
+  /** A DB DATE (midnight UTC); shown as an age so the counter can confirm who is there. */
+  /** Age in years (never the date of birth). */
+  age?: number | null
   phone: string // masked, e.g. ********007
   prescribedTests: PrescribedTest[]
 }

@@ -3,7 +3,7 @@ import { Controller, useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { CircleCheck, Plus, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
+import { CircleCheck, Plus, Printer, Sparkles, Trash2, TriangleAlert } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { Input } from '@/components/ui/Input'
@@ -12,12 +12,19 @@ import { Textarea } from '@/components/ui/Textarea'
 import { AiSummaryCard } from '@/features/clinical/ClinicalViews'
 import { asList } from '@/features/patient/text'
 import { ApiError } from '@/lib/api'
-import { todayIso } from '@/lib/format'
+import { formatNumber, todayIso } from '@/lib/format'
 import { translateApiError } from '@/lib/errors'
 import { toast } from '@/stores/toast'
 import { doctorApi, doctorKeys } from './api'
 import type { AiSummary, ClinicalProfile } from './types'
 import { RxQuickEntry } from './RxQuickEntry'
+import { PrintPrescription } from './PrintPrescription'
+import { useLanguage } from '@/i18n/useLanguage'
+import { useVisitDraft } from './visitDraft'
+import { IS_APP } from '@/lib/platform'
+
+/** The Android WebView has no print dialog; doctors print from the website. */
+const canPrint = !IS_APP && typeof window !== 'undefined' && typeof window.print === 'function'
 import {
   FREQUENCIES,
   MAX_MEDICATIONS,
@@ -30,25 +37,35 @@ import {
   type VisitValues,
 } from './visitForm'
 
-/** `prescriptionPending` holds the prescription still to save, with why it failed. */
-type Saved = { recordId: string; prescriptionPending: VisitValues | null; prescriptionError: unknown }
+/**
+ * `prescriptionPending` holds the prescription still to save, with why it failed. `visit` and
+ * `savedAt` are what was saved, for printing.
+ */
+type Saved = {
+  recordId: string
+  visit: VisitValues
+  savedAt: string
+  prescriptionPending: VisitValues | null
+  prescriptionError: unknown
+}
 
 const consentEnded = (error: unknown) => error instanceof ApiError && error.code === 'CONSENT_REQUIRED'
 
 function SavedVisit({
   saved,
-  patientId,
+  profile,
   onRetryRx,
   retrying,
   onNew,
 }: {
   saved: Saved
-  patientId: string
+  profile: ClinicalProfile
   onRetryRx: () => void
   retrying: boolean
   onNew: () => void
 }) {
   const { t } = useTranslation()
+  const patientId = profile.id
   const [summary, setSummary] = useState<AiSummary | null>(null)
   const queryClient = useQueryClient()
   const ai = useMutation({
@@ -105,9 +122,19 @@ function SavedVisit({
         )}
       </div>
 
-      <Button variant="outline" onClick={onNew}>
-        {t('doctor.visit.newVisit')}
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        {/* Printing waits for the prescription: a sheet without it would not match the record. */}
+        {canPrint && (
+          <Button variant="outline" onClick={() => window.print()} disabled={Boolean(saved.prescriptionPending)}>
+            <Printer aria-hidden className="h-4 w-4" />
+            {t('doctor.visit.print')}
+          </Button>
+        )}
+        <Button variant="ghost" onClick={onNew}>
+          {t('doctor.visit.newVisit')}
+        </Button>
+      </div>
+      {!saved.prescriptionPending && <PrintPrescription profile={profile} visit={saved.visit} savedAt={saved.savedAt} />}
     </div>
   )
 }
@@ -119,9 +146,11 @@ function SavedVisit({
  */
 export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
   const { t } = useTranslation()
+  const lang = useLanguage()
   const queryClient = useQueryClient()
   const [saved, setSaved] = useState<Saved | null>(null)
 
+  const form = useForm<VisitValues>({ resolver: zodResolver(visitSchema), defaultValues: emptyVisit() })
   const {
     register,
     control,
@@ -129,8 +158,9 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
     reset,
     getValues,
     formState: { errors },
-  } = useForm<VisitValues>({ resolver: zodResolver(visitSchema), defaultValues: emptyVisit() })
+  } = form
   const meds = useFieldArray({ control, name: 'medications' })
+  const draft = useVisitDraft(profile.id, form)
 
   const refreshChart = () => queryClient.invalidateQueries({ queryKey: doctorKeys.patient(profile.id) })
 
@@ -138,7 +168,13 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
     mutationFn: async (values: VisitValues): Promise<Saved> => {
       const { record, prescription } = toPayloads(profile.id, values)
       const created = await doctorApi.createRecord(record)
-      const done: Saved = { recordId: created.data.id, prescriptionPending: null, prescriptionError: null }
+      const done: Saved = {
+        recordId: created.data.id,
+        visit: values,
+        savedAt: created.data.createdAt || new Date().toISOString(),
+        prescriptionPending: null,
+        prescriptionError: null,
+      }
       if (!prescription) return done
       try {
         await doctorApi.addPrescription(created.data.id, prescription)
@@ -149,6 +185,7 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
       }
     },
     onSuccess: (result) => {
+      draft.discard()
       setSaved(result)
       void refreshChart()
     },
@@ -178,7 +215,7 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
     return (
       <SavedVisit
         saved={saved}
-        patientId={profile.id}
+        profile={profile}
         onRetryRx={() => retryRx.mutate()}
         retrying={retryRx.isPending}
         onNew={() => {
@@ -264,13 +301,28 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
         <ul className="space-y-3">
           {meds.fields.map((field, i) => (
             <li key={field.id} className="rounded-xl bg-surface-soft p-3">
-              <div className="grid gap-3 sm:grid-cols-[1.6fr_1fr_1fr_1fr_auto] sm:items-start">
-                <Input
-                  label={t('doctor.visit.medName')}
-                  placeholder={t('doctor.visit.medNamePlaceholder')}
-                  error={medError(i)}
-                  {...register(`medications.${i}.name`)}
-                />
+              {/* Phones: "Medicine n" + delete on top, then name, dose | frequency, duration.
+                  From sm up: one row, delete at the end. */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1.6fr_1fr_1fr_1fr_auto] sm:items-start">
+                <p aria-hidden className="self-center text-xs font-bold uppercase tracking-wide text-slate sm:hidden">
+                  {t('doctor.visit.medRow', { n: formatNumber(i + 1, lang) })}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => (meds.fields.length > 1 ? meds.remove(i) : meds.update(0, emptyMedication()))}
+                  aria-label={t('doctor.visit.removeMed', { n: formatNumber(i + 1, lang) })}
+                  className="col-start-2 row-start-1 flex h-10 w-10 items-center justify-center justify-self-end rounded-xl text-slate transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand sm:col-start-5 sm:h-11 sm:w-11 sm:self-end"
+                >
+                  <Trash2 aria-hidden className="h-4 w-4" />
+                </button>
+                <div className="col-span-2 sm:col-span-1">
+                  <Input
+                    label={t('doctor.visit.medName')}
+                    placeholder={t('doctor.visit.medNamePlaceholder')}
+                    error={medError(i)}
+                    {...register(`medications.${i}.name`)}
+                  />
+                </div>
                 <Input
                   label={t('doctor.visit.medDose')}
                   placeholder={t('doctor.visit.medDosePlaceholder')}
@@ -282,19 +334,13 @@ export function NewVisitForm({ profile }: { profile: ClinicalProfile }) {
                   list="frequency-options"
                   {...register(`medications.${i}.frequency`)}
                 />
-                <Input
-                  label={t('doctor.visit.medDuration')}
-                  placeholder={t('doctor.visit.medDurationPlaceholder')}
-                  {...register(`medications.${i}.duration`)}
-                />
-                <button
-                  type="button"
-                  onClick={() => (meds.fields.length > 1 ? meds.remove(i) : meds.update(0, emptyMedication()))}
-                  aria-label={t('doctor.visit.removeMed', { n: i + 1 })}
-                  className="flex h-11 w-11 items-center justify-center self-end rounded-xl text-slate transition hover:bg-red-50 hover:text-red-600 focus-visible:outline-2 focus-visible:outline-brand"
-                >
-                  <Trash2 aria-hidden className="h-4 w-4" />
-                </button>
+                <div className="col-span-2 sm:col-span-1">
+                  <Input
+                    label={t('doctor.visit.medDuration')}
+                    placeholder={t('doctor.visit.medDurationPlaceholder')}
+                    {...register(`medications.${i}.duration`)}
+                  />
+                </div>
               </div>
             </li>
           ))}

@@ -10,11 +10,25 @@ import { Card } from '@/components/ui/Card'
 import { EmptyState, ErrorState, LoadingBlock } from '@/components/ui/Feedback'
 import { Pagination } from '@/components/ui/Pagination'
 import { useLanguage } from '@/i18n/useLanguage'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatLongDate, todayIso } from '@/lib/format'
 import { patientApi, patientKeys } from './api'
 import { auditDescription } from './text'
 import type { AuditEntry, EmergencyInfo } from './types'
 import { useClampPage, usePageParam } from '@/lib/usePageParam'
+
+const DAY_MS = 86_400_000
+
+/** Entries in order, split into Bangladesh calendar days (the API sends newest first). */
+function groupByDay(entries: AuditEntry[]): Array<{ day: string; entries: AuditEntry[] }> {
+  return entries.reduce<Array<{ day: string; entries: AuditEntry[] }>>((groups, entry) => {
+    const date = new Date(entry.at)
+    const day = Number.isNaN(date.getTime()) ? '' : todayIso(date)
+    const last = groups[groups.length - 1]
+    return last && last.day === day
+      ? [...groups.slice(0, -1), { day, entries: [...last.entries, entry] }]
+      : [...groups, { day, entries: [entry] }]
+  }, [])
+}
 
 const ROLE_TONE: Record<AuditEntry['role'], BadgeTone> = {
   doctor: 'brand',
@@ -73,6 +87,11 @@ export function AuditPage() {
   })
   useClampPage(page, audit.data?.meta, setPage)
 
+  const today = todayIso()
+  const yesterday = todayIso(new Date(Date.now() - DAY_MS))
+  const dayLabel = (day: string, sample: string) =>
+    day === today ? t('patient.audit.today') : day === yesterday ? t('patient.audit.yesterday') : formatLongDate(sample, lang)
+
   return (
     <>
       <PageHeader title={t('patient.audit.title')} description={t('patient.audit.subtitle')} />
@@ -94,35 +113,48 @@ export function AuditPage() {
         </Card>
       ) : (
         <>
-          <Card padding="none">
-            <ol className="divide-y divide-line">
-              {audit.data.data.map((entry) => (
-                <li
-                  key={entry.id}
-                  className={`flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-start sm:gap-4 sm:px-6 ${
-                    entry.emergency ? 'border-l-4 border-l-red-500 bg-red-50/50' : ''
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
-                      <span className="truncate">{entry.by}</span>
-                      <Badge tone={ROLE_TONE[entry.role]}>{t(`roles.${entry.role}`)}</Badge>
-                      {entry.emergency && (
-                        <Badge tone="danger">
-                          <Siren aria-hidden className="h-3 w-3" />
-                          {entry.emergency.kind === 'nominee' ? t('patient.audit.viaNominee') : t('patient.audit.emergencyBadge')}
-                        </Badge>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-sm text-body">{auditDescription(entry, t)}</p>
-                    {entry.emergency && <EmergencyDetails info={entry.emergency} />}
-                  </div>
-                  <time dateTime={entry.at} className="shrink-0 text-xs text-slate">
-                    {formatDateTime(entry.at, lang)}
-                  </time>
-                </li>
-              ))}
-            </ol>
+          <Card padding="none" className="overflow-hidden">
+            {groupByDay(audit.data.data).map((group) => (
+              <section
+                key={group.day || 'unknown'}
+                aria-label={dayLabel(group.day, group.entries[0].at) || undefined}
+                className="border-b border-line last:border-b-0"
+              >
+                {group.day && (
+                  <h2 className="border-b border-line bg-surface-soft px-5 py-2 text-xs font-bold text-slate sm:px-6">
+                    {dayLabel(group.day, group.entries[0].at)}
+                  </h2>
+                )}
+                <ol className="divide-y divide-line">
+                  {group.entries.map((entry) => (
+                    <li
+                      key={entry.id}
+                      className={`flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-start sm:gap-4 sm:px-6 ${
+                        entry.emergency ? 'border-l-4 border-l-red-500 bg-red-50/50' : ''
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2 text-sm font-bold text-ink">
+                          <span className="truncate">{entry.by}</span>
+                          <Badge tone={ROLE_TONE[entry.role]}>{t(`roles.${entry.role}`)}</Badge>
+                          {entry.emergency && (
+                            <Badge tone="danger">
+                              <Siren aria-hidden className="h-3 w-3" />
+                              {entry.emergency.kind === 'nominee' ? t('patient.audit.viaNominee') : t('patient.audit.emergencyBadge')}
+                            </Badge>
+                          )}
+                        </p>
+                        <p className="mt-0.5 text-sm text-body">{auditDescription(entry, t)}</p>
+                        {entry.emergency && <EmergencyDetails info={entry.emergency} />}
+                      </div>
+                      <time dateTime={entry.at} className="shrink-0 text-xs text-slate">
+                        {formatDateTime(entry.at, lang)}
+                      </time>
+                    </li>
+                  ))}
+                </ol>
+              </section>
+            ))}
           </Card>
           {audit.data.meta && <Pagination meta={audit.data.meta} onPageChange={setPage} disabled={audit.isFetching} />}
         </>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Inbox, LoaderCircle, RefreshCw, TriangleAlert } from 'lucide-react'
 import { translateApiError } from '@/lib/errors'
 import { Button } from './Button'
+import { SlowServerHint } from './SlowServerHint'
 
 /** Inline spinner with an accessible label. */
 export function Spinner({ label, className = '' }: { label?: string; className?: string }) {
@@ -20,14 +21,20 @@ export function Skeleton({ className = '' }: { className?: string }) {
   return <span aria-hidden className={`block animate-pulse rounded-lg bg-slate-200/70 ${className}`} />
 }
 
-/** A labelled loading region made of skeleton lines. */
+/**
+ * A labelled loading region made of skeleton lines. If it is still loading after a few
+ * seconds, it explains that the sleeping server is starting.
+ */
 export function LoadingBlock({ lines = 3 }: { lines?: number }) {
   const { t } = useTranslation()
   return (
-    <div role="status" aria-label={t('ui.loadingContent')} className="space-y-3">
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} className={`h-4 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`} />
-      ))}
+    <div className="space-y-3">
+      <div role="status" aria-label={t('ui.loadingContent')} className="space-y-3">
+        {Array.from({ length: lines }, (_, i) => (
+          <Skeleton key={i} className={`h-4 ${i === lines - 1 ? 'w-2/3' : 'w-full'}`} />
+        ))}
+      </div>
+      <SlowServerHint active />
     </div>
   )
 }

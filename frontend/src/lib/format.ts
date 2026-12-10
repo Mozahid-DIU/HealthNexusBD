@@ -30,22 +30,51 @@ export function formatDate(value: DateInput, lang: Language, opts: DateOptions =
   }).format(date)
 }
 
+/** The hour of the day in Bangladesh, 0-23. */
+function dhakaHour(date: Date): number {
+  return Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: TIME_ZONE }).format(date))
+}
+
 /**
- * e.g. "11 Mar 2026, 22:13" / "১১ মার্চ, ২০২৬, ২২:১৩". Always a 24-hour clock: the Bangla
- * locale's 12-hour format would otherwise put a Latin "AM/PM" among Bangla digits.
+ * The part of the day as Bangladeshis say it before a 12-hour time ("রাত ১০:১৩"), fixed
+ * here rather than left to the browser, whose Bangla locale data writes a Latin "AM/PM".
+ */
+function banglaDayPeriod(hour: number): string {
+  if (hour >= 4 && hour < 6) return 'ভোর'
+  if (hour >= 6 && hour < 12) return 'সকাল'
+  if (hour >= 12 && hour < 15) return 'দুপুর'
+  if (hour >= 15 && hour < 18) return 'বিকেল'
+  if (hour >= 18 && hour < 20) return 'সন্ধ্যা'
+  return 'রাত'
+}
+
+/**
+ * e.g. "11 Mar 2026, 10:13 PM" / "১১ মার্চ, ২০২৬, রাত ১০:১৩": a 12-hour clock, as people in
+ * Bangladesh read time. Bangla names the part of the day instead of a Latin AM/PM.
  */
 export function formatDateTime(value: DateInput, lang: Language): string {
   const date = toDate(value)
   if (!date) return ''
-  return new Intl.DateTimeFormat(LOCALE[lang], {
+  const parts = new Intl.DateTimeFormat(LOCALE[lang], {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    hour: '2-digit',
+    hour: 'numeric',
     minute: '2-digit',
-    hourCycle: 'h23',
+    hourCycle: 'h12',
     timeZone: TIME_ZONE,
-  }).format(date)
+  }).formatToParts(date)
+  const period = lang === 'bn' ? banglaDayPeriod(dhakaHour(date)) : null
+  return parts
+    .map((part, i) => {
+      if (part.type === 'dayPeriod') return period ? '' : part.value.toUpperCase()
+      // The space before a dropped Bangla AM/PM goes with it.
+      if (period && part.type === 'literal' && parts[i + 1]?.type === 'dayPeriod') return ''
+      if (period && part.type === 'hour') return `${period} ${part.value}`
+      return part.value
+    })
+    .join('')
+    .trim()
 }
 
 /** e.g. "Wednesday, 11 March 2026" / "বুধবার, ১১ মার্চ, ২০২৬". */
