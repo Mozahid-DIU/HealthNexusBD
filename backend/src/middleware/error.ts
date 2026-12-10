@@ -42,6 +42,11 @@ export function errorHandler(
     return sendError(res, message, 400, err.code === 'LIMIT_FILE_SIZE' ? 'FILE_TOO_LARGE' : undefined)
   }
 
+  // Body parser: a JSON body over the size limit, or one that is not valid JSON.
+  const parserType = (err as { type?: unknown } | null)?.type
+  if (parserType === 'entity.too.large') return sendError(res, 'Request body is too large', 413)
+  if (parserType === 'entity.parse.failed') return sendError(res, 'Request body is not valid JSON', 400)
+
   // Prisma known errors (e.g. unique constraint)
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === 'P2002') {

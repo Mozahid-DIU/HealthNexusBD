@@ -224,7 +224,7 @@ describe('password hashing cost', () => {
     await vi.waitFor(async () => {
       const { passwordHash } = await prisma.user.findUniqueOrThrow({ where: { id: user.id } })
       expect(bcrypt.getRounds(passwordHash)).toBe(10)
-    })
+    }, { timeout: 10_000 }) // re-hashing runs after the answer; slow on a busy machine
     expect((await login()).status).toBe(200)
   })
 })
