@@ -9,11 +9,12 @@ import html, re, sys
 from pathlib import Path
 
 SCHEMA, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-# Live column counts (information_schema, Neon) — the parsed schema must match them.
-LIVE = {'access_sessions': 6, 'admins': 4, 'ai_summaries': 8, 'audit_logs': 7, 'diagnostic_labs': 6,
-        'doctor_registry': 7, 'doctors': 7, 'lab_registry': 7, 'lab_reports': 8, 'medical_records': 10,
-        'notifications': 8, 'otp_tokens': 10, 'password_reset_tokens': 7, 'patients': 11,
-        'prescriptions': 6, 'users': 9}
+# Column counts after replaying every migration in backend/prisma/migrations (up to
+# 20261209120000_push_devices) — the parsed schema must match them.
+LIVE = {'access_sessions': 14, 'admins': 4, 'ai_summaries': 8, 'audit_logs': 7, 'diagnostic_labs': 6,
+        'doctor_registry': 7, 'doctors': 8, 'lab_registry': 7, 'lab_reports': 8, 'medical_records': 10,
+        'nominees': 7, 'notifications': 8, 'otp_tokens': 11, 'password_reset_tokens': 7, 'patients': 14,
+        'phone_verifications': 9, 'prescriptions': 6, 'push_devices': 6, 'record_chunks': 9, 'users': 10}
 
 # ================================================================ parse schema.prisma
 src = SCHEMA.read_text(encoding='utf-8')
@@ -35,15 +36,19 @@ for m in re.finditer(r'model (\w+) \{(.*?)\n\}', src, re.S):
         base = ftype.rstrip('?[]')
         if base in SCALARS or base in ENUMS:
             col = re.search(r'@map\("(\w+)"\)', line)
-            dbt = re.search(r'@db\.(\w+)', line)
+            dbt = re.search(r'@db\.(\w+)(\(\d+\))?', line)
             if base in ENUMS:
                 pg = base
             elif dbt:
                 pg = {'Uuid': 'uuid', 'Timestamptz': 'timestamptz', 'Date': 'date', 'SmallInt': 'smallint',
-                      'Inet': 'inet'}[dbt.group(1)]
+                      'Inet': 'inet', 'Real': 'real', 'VarChar': 'varchar'}[dbt.group(1)]
+                if dbt.group(1) == 'VarChar':
+                    pg += dbt.group(2)   # varchar(n); timestamptz(6) stays 'timestamptz' as before
             else:
                 pg = {'String': 'text', 'Int': 'integer', 'Boolean': 'boolean', 'Json': 'jsonb',
                       'DateTime': 'timestamp'}[base]
+            if ftype.endswith('[]'):
+                pg += '[]'
             cols.append({'field': field, 'name': col.group(1) if col else field, 'type': pg,
                          'null': ftype.endswith('?'), 'pk': '@id' in line, 'uk': '@unique' in line, 'fk': False})
         rel = re.search(r'@relation\((?:"\w+",\s*)?fields: \[(\w+)\], references: \[(\w+)\]', line)
@@ -61,7 +66,9 @@ for t, n in LIVE.items():
     assert len(tables[t]['cols']) == n, f'{t}: schema {len(tables[t]["cols"])} cols, live {n}'
 assert set(tables) == set(LIVE), 'table set differs from the live database'
 # Logical references (columns that point at users.id with no FK constraint in the database).
-LOGICAL = [('doctor_registry', 'claimed_by_user_id'), ('lab_registry', 'claimed_by_user_id')]
+# access_sessions.reviewed_by holds the reviewing admin's users.id (admin.emergency.ts), also without a constraint.
+LOGICAL = [('doctor_registry', 'claimed_by_user_id'), ('lab_registry', 'claimed_by_user_id'),
+           ('access_sessions', 'reviewed_by')]
 
 # ================================================================ layout (4 columns, tables stacked)
 FS = 17
@@ -69,10 +76,10 @@ HEAD, ROW = 34, 26
 GAP_Y, TOP, LEFT, MARK = 64, 10, 10, 30      # MARK: straight run needed for a crow's-foot marker
 KEY_W = 62
 COLS = [
-    ['admins', 'password_reset_tokens', 'audit_logs', 'notifications'],
-    ['doctor_registry', 'lab_registry', 'users', 'patients'],
+    ['admins', 'password_reset_tokens', 'audit_logs', 'notifications', 'push_devices', 'nominees'],
+    ['doctor_registry', 'lab_registry', 'users', 'patients', 'phone_verifications'],
     ['doctors', 'diagnostic_labs', 'access_sessions', 'otp_tokens'],
-    ['medical_records', 'lab_reports', 'prescriptions', 'ai_summaries'],
+    ['medical_records', 'lab_reports', 'prescriptions', 'ai_summaries', 'record_chunks'],
 ]
 COL_OF = {t: i for i, col in enumerate(COLS) for t in col}
 NAME_W = {i: int(max(len(c['name']) for t in col for c in tables[t]['cols']) * FS * 0.5 + 16) for i, col in enumerate(COLS)}
@@ -109,6 +116,10 @@ LINKS = [
     ('lab_registry', 'claimed_by_user_id', 'users', 'vert'),
     ('audit_logs', 'patient_id', 'patients', 'adj'),
     ('notifications', 'patient_id', 'patients', 'adj'),
+    ('push_devices', 'patient_id', 'patients', 'adj'),
+    ('nominees', 'patient_id', 'patients', 'adj'),
+    ('record_chunks', 'patient_id', 'patients', 'two'),
+    ('access_sessions', 'reviewed_by', 'users', 'adj'),
     ('access_sessions', 'patient_id', 'patients', 'adj'),
     ('otp_tokens', 'patient_id', 'patients', 'adj'),
     ('medical_records', 'patient_id', 'patients', 'two'),

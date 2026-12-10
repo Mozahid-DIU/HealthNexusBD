@@ -11,19 +11,21 @@ OUT = Path(sys.argv[1])
 WEB = ('web', 'Web App', 'box')
 API = ('api', 'Server', 'box')
 DB = ('db', 'Database', 'box')
+CONSOLE = ('console', 'Admin Console', 'box')
 
 
 def login():
-    s = Seq('Login', [('user', 'User', 'actor'), WEB, API, DB])
+    # Web App = the public site, or the separate admin console (which asks the server for admins only).
+    s = Seq('Login', [('user', 'User', 'actor'), ('web', 'Web App /\nAdmin Console', 'box'), API, DB])
     m, r, me, alt = s.msg, s.ret, s.selfc, s.alt
     s.add(
         m('user', 'web', 'Enter ID & password'),
         m('web', 'api', 'POST /auth/login'),
         m('api', 'db', 'Find user'),
         r('db', 'api', 'User data'),
-        me('api', 'Check password'),
+        me('api', 'Check password & role'),
         alt([
-            ('wrong or suspended', [
+            ('wrong, suspended, or not admin on the console', [
                 r('api', 'web', '401 / 403 error'),
                 r('web', 'user', 'Show error'),
             ]),
@@ -31,7 +33,14 @@ def login():
                 me('api', 'Create tokens'),
                 m('api', 'db', 'Save audit log'),
                 r('api', 'web', '200 OK + tokens'),
-                r('web', 'user', 'Open dashboard'),
+                alt([
+                    ('admin on the public site', [
+                        r('web', 'user', 'Point to admin console'),
+                    ]),
+                    ('otherwise', [
+                        r('web', 'user', 'Open dashboard'),
+                    ]),
+                ]),
             ]),
         ]),
     )
@@ -39,7 +48,7 @@ def login():
 
 
 def approval():
-    s = Seq('Doctor Approval', [('doctor', 'Doctor', 'actor'), WEB, API, DB, ('admin', 'Admin', 'actor')])
+    s = Seq('Doctor Approval', [('doctor', 'Doctor', 'actor'), WEB, API, DB, CONSOLE, ('admin', 'Admin', 'actor')])
     m, r, me, alt = s.msg, s.ret, s.selfc, s.alt
     s.add(
         m('doctor', 'web', 'Register with BMDC no.'),
@@ -57,24 +66,24 @@ def approval():
                 r('web', 'doctor', 'Wait for approval'),
             ]),
         ]),
-        m('admin', 'web', 'Open verifications'),
-        m('web', 'api', 'GET pending doctors'),
+        m('admin', 'console', 'Open verifications'),
+        m('console', 'api', 'GET pending doctors'),
         m('api', 'db', 'Find pending doctors'),
         r('db', 'api', 'Applications'),
-        r('api', 'web', 'Application list'),
-        r('web', 'admin', 'Show applications'),
+        r('api', 'console', 'Application list'),
+        r('console', 'admin', 'Show applications'),
         alt([
             ('approve', [
-                m('admin', 'web', 'Approve'),
-                m('web', 'api', 'POST /approve'),
+                m('admin', 'console', 'Approve'),
+                m('console', 'api', 'POST /approve'),
                 m('api', 'db', 'Set status active'),
-                r('api', 'web', 'Approved'),
+                r('api', 'console', 'Approved'),
             ]),
             ('reject', [
-                m('admin', 'web', 'Reject with reason'),
-                m('web', 'api', 'POST /reject'),
+                m('admin', 'console', 'Reject with reason'),
+                m('console', 'api', 'POST /reject'),
                 m('api', 'db', 'Suspend, save reason'),
-                r('api', 'web', 'Rejected'),
+                r('api', 'console', 'Rejected'),
             ]),
         ]),
     )
@@ -177,9 +186,42 @@ def upload():
     return s
 
 
+def emergency():
+    s = Seq('Emergency Access', [('doctor', 'Doctor', 'actor'), WEB, API, DB, ('sms', 'SMS Gateway', 'box'),
+                                 ('nominee', 'Nominee', 'actor')])
+    m, r, me, alt = s.msg, s.ret, s.selfc, s.alt
+    s.add(
+        m('doctor', 'web', 'Emergency + reason'),
+        alt([
+            ('a nominee can be reached', [
+                m('web', 'api', 'POST /emergency/nominee'),
+                m('api', 'db', 'Find verified nominees'),
+                me('api', 'Create & hash code'),
+                m('api', 'sms', 'Send code'),
+                r('sms', 'nominee', 'SMS with code'),
+                r('nominee', 'doctor', 'Tells the code'),
+                m('doctor', 'web', 'Enter the code'),
+                m('web', 'api', 'POST /consent/verify'),
+                m('api', 'db', 'Open 30 min session'),
+                m('api', 'sms', 'Tell the patient'),
+            ]),
+            ('no time, or no nominee', [
+                m('web', 'api', 'POST /break-glass'),
+                m('api', 'db', 'Count uses today'),
+                m('api', 'db', 'Read-only session, audit'),
+                m('api', 'sms', 'Tell patient, nominees'),
+            ]),
+        ]),
+        r('api', 'web', '201 Session'),
+        r('web', 'doctor', 'Show patient chart'),
+    )
+    return s
+
+
 OUT.mkdir(parents=True, exist_ok=True)
 for i, (name, build) in enumerate([('Login', login), ('Doctor Approval', approval), ('OTP Consent', consent),
-                                   ('Visit and AI Summary', visit), ('Lab Upload', upload)], start=1):
+                                   ('Visit and AI Summary', visit), ('Lab Upload', upload),
+                                   ('Emergency Access', emergency)], start=1):
     sq = build()
     (OUT / f'Sequence-{i}.drawio').write_text(sq.drawio(), encoding='utf-8')
     problems = sq.check()

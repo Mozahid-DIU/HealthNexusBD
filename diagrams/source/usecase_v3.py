@@ -12,9 +12,9 @@ from pathlib import Path
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else None
 FS = 20
 LINE = FS * 1.25
-W, H = 1843, 1296
-BOX = (180, 14, 1663, 1282)
 env = lambda k, d: float(os.environ.get(k, d))
+W, H = 1843, int(env('H', 1970))
+BOX = (180, 14, 1663, H - 14)
 
 
 def ew(label):
@@ -47,55 +47,88 @@ def fan(actor, labels, a0, a1, r, side=1):
     return out
 
 
-PAT, DOC, ADM, LAB = (79, 518), (79, 806), (1764, 518), (1764, 806)
+PAT, DOC, ADM, LAB = (79, int(env('PAY', 760))), (79, int(env('DAY', 1230))), (1764, int(env('AAY', 600))), (1764, int(env('LAY', 1230)))
 ACTORS = {'patient': ('Patient', *PAT), 'doctor': ('Doctor', *DOC), 'admin': ('Admin', *ADM), 'lab': ('Lab', *LAB)}
 
 
-def arc(actor, labels, ys, r, side=1, ry=None):
+def arc(actor, labels, ys, r, side=1, ry=None, edge=False):
+    """Ellipses along an arc around the actor; edge=True puts each ellipse's near end (not its centre) on the arc."""
     ax, ay = actor
     ry = ry or r
-    return [(l, round(ax + side * r * math.sqrt(max(0.0, 1 - ((ay - y) / ry) ** 2))), y) for l, y in zip(labels, ys)]
+    return [(l, round(ax + side * (r * math.sqrt(max(0.0, 1 - ((ay - y) / ry) ** 2)) + (ew(l) / 2 if edge else 0))), y)
+            for l, y in zip(labels, ys)]
+
+
+def _hits(p1, p2, cx, cy, a, b):
+    x1, y1 = (p1[0] - cx) / a, (p1[1] - cy) / b
+    x2, y2 = (p2[0] - cx) / a, (p2[1] - cy) / b
+    dx, dy = x2 - x1, y2 - y1
+    t = max(0.0, min(1.0, -(x1 * dx + y1 * dy) / (dx * dx + dy * dy or 1)))
+    return (x1 + t * dx) ** 2 + (y1 + t * dy) ** 2 < 1
+
+
+def clear(actor, items, side=1):
+    """Pull each ellipse towards the actor's side until its line misses every ellipse nearer the actor."""
+    ax, ay = actor
+    p = (ax + side * 22, ay - 8)
+    placed = []
+    for label, x, y in sorted(items, key=lambda it: abs(it[2] - ay)):
+        w, h = ew(label), eh(label)
+        lo = BOX[0] + 10 + w / 2 if side == 1 else BOX[2] - 10 - w / 2
+        while (side == 1 and x > lo) or (side == -1 and x < lo):
+            if not any(_hits(p, (x, y), px, py, ew(pl) / 2 + 8, eh(pl) / 2 + 8) for pl, px, py in placed):
+                break
+            x -= side * 4
+        placed.append((label, x, y))
+    order = {l: i for i, (l, _, _) in enumerate(items)}
+    return sorted(placed, key=lambda it: order[it[0]])
 
 
 step = lambda a, n, d: [round(a + i * d) for i in range(n)]
-pat = arc(PAT, ['Register', 'Manage Profile', 'View Medical History', 'View Lab Reports', 'View Notifications',
-                'Deny / Revoke Access', 'View Access Log', 'Chat with Assistant'],
-          step(env('PY', 84), 8, env('PS', 57)), env('PR', 740), ry=env('PRY', 480) or None)
-doc = arc(DOC, ['Request Access', 'View Patient History', 'Record Visit', 'Write Prescription', 'View My Patients',
-                'View AI Summary'], step(env('DY', 893), 6, env('DS', 65)), env('DR', 691))
-adm = arc(ADM, ['Verify Doctor / Lab', 'Suspend /\nReactivate User', 'View Statistics', 'View Audit Log'],
-          step(env('AY0', 216), 4, env('AS', 86)), env('AR', 547), side=-1)
+PAT_UC = ['Register', 'Manage Profile', 'Manage Nominees', 'Set Up Face ID', 'View Medical History', 'View Lab Reports',
+          'View Notifications', 'Receive Push\nNotification', 'Deny / Revoke Access', 'View Access Log', 'Chat with Assistant']
+DOC_UC = ['Request Access', 'View Patient History', 'Find Patient by Face', 'Request Nominee Code',
+          'Break-glass Access', 'Ask the Chart', 'View AI Summary', 'View My Patients', 'Record Visit', 'Write Prescription']
+ADM_UC = ['Verify Doctor / Lab', 'Suspend /\nReactivate User', 'View Statistics', 'View Audit Log',
+          'Review Emergency\nAccess', 'Set Emergency\nDepartment']
+pat = arc(PAT, PAT_UC, step(env('PY', 84), len(PAT_UC), env('PS', 68)), env('PR', 640), ry=env('PRY', 800), edge=True)
+pat = clear(PAT, pat)
+doc = arc(DOC, DOC_UC, step(env('DY', 1300), len(DOC_UC), env('DS', 68)), env('DR', 640), ry=env('DRY', 800), edge=True)
+doc = clear(DOC, doc)
+adm = arc(ADM, ADM_UC, step(env('AY0', 110), len(ADM_UC), env('AS', 88)), env('AR', 560), side=-1, ry=env('ARY', 560))
 lab = arc(LAB, ['View Prescribed Tests', 'Upload Report', 'View Upload History'],
-          step(env('LY', 900), 3, env('LS', 108)), env('LR', 547), side=-1)
+          step(env('LY', 1300), 3, env('LS', 110)), env('LR', 547), side=-1)
 C = int(env('C', 980))
-CY = step(env('CY', 545), 6, env('CS', 60))
-ids = ['reg', 'profile', 'history', 'reports', 'notify', 'revoke', 'accessLog', 'chat',
-       'request', 'chart', 'visit', 'prescribe', 'myPatients', 'ai',
-       'verify', 'suspend', 'stats', 'audit', 'tests', 'upload', 'uploads']
+CY = step(env('CY', 832), 7, env('CS', 68))
+ids = ['reg', 'profile', 'nominees', 'face', 'history', 'reports', 'notify', 'push', 'revoke', 'accessLog', 'chat',
+       'request', 'chart', 'faceSearch', 'nomineeCode', 'breakGlass', 'ask', 'ai', 'myPatients', 'visit', 'prescribe',
+       'verify', 'suspend', 'stats', 'audit', 'emergency', 'emergencyDept', 'tests', 'upload', 'uploads']
 UC = dict(zip(ids, pat + doc + adm + lab))
 UC.update({
     'login': ('Login', C, CY[0]),
     'logout': ('Logout', C, CY[1]),
     'reset': ('Reset Password', C, CY[2]),
     'otp': ('Verify OTP', C, CY[3]),
-    'regPro': ('Register with Licence', C, CY[4]),
-    'search': ('Search Patient', C, CY[5]),
+    'command': ('Use Command Bar\n(voice / text)', C, CY[4]),
+    'regPro': ('Register with Licence', C, CY[5]),
+    'search': ('Search Patient', C, CY[6]),
 })
-NUDGE = {'history': (int(env('HX', 0)), 0), 'profile': (int(env('PX', 0)), 0)}
-for k, (dx, dy) in NUDGE.items():
-    UC[k] = (UC[k][0], UC[k][1] + dx, UC[k][2] + dy)
-UC['uhid'] =('Generate UHID', UC['reg'][1] + int(env('UX', 350)), UC['reg'][2] + int(env('UY', 0)))
-UC['allergy'] = ('Check Allergy', UC['prescribe'][1] + int(env('AX', 350)), UC['prescribe'][2] + int(env('AY', 0)))
+UC['uhid'] = ('Generate UHID', UC['reg'][1] + int(env('UX', 330)), UC['reg'][2])
+UC['phone'] = ('Verify Phone by SMS', UC['reg'][1] + int(env('VX', 420)), UC['reg'][2] + int(env('VY', 68)))
+UC['allergy'] = ('Check Allergy', UC['prescribe'][1] + int(env('AX', 390)), UC['prescribe'][2])
+UC['quickRx'] = ('Quick Prescription\n(HealthNexus-Med)', UC['prescribe'][1] + int(env('QX', 380)),
+                 UC['prescribe'][2] - int(env('QY', 90)))
 
 ASSOC = [
-    *[('patient', u) for u in ['reg', 'profile', 'history', 'reports', 'notify', 'revoke', 'accessLog', 'chat',
-                               'login', 'logout', 'reset', 'otp']],
-    *[('doctor', u) for u in ['regPro', 'login', 'logout', 'reset', 'otp', 'search', 'request', 'chart', 'visit',
-                              'prescribe', 'myPatients', 'ai']],
+    *[('patient', u) for u in ['reg', 'profile', 'nominees', 'face', 'history', 'reports', 'notify', 'push', 'revoke',
+                               'accessLog', 'chat', 'login', 'logout', 'reset', 'otp', 'command']],
+    *[('doctor', u) for u in ['regPro', 'login', 'logout', 'reset', 'otp', 'command', 'search', 'request', 'chart',
+                              'visit', 'prescribe', 'ai', 'ask', 'myPatients', 'faceSearch', 'nomineeCode', 'breakGlass']],
     *[('lab', u) for u in ['regPro', 'login', 'logout', 'reset', 'search', 'tests', 'upload', 'uploads']],
-    *[('admin', u) for u in ['login', 'logout', 'reset', 'verify', 'suspend', 'stats', 'audit']],
+    *[('admin', u) for u in ['login', 'logout', 'reset', 'verify', 'suspend', 'stats', 'audit', 'emergency', 'emergencyDept']],
 ]
-REL = [('reg', 'uhid', 'include'), ('prescribe', 'allergy', 'include')]
+REL = [('reg', 'uhid', 'include'), ('reg', 'phone', 'include'), ('prescribe', 'allergy', 'include'),
+       ('quickRx', 'prescribe', 'extend')]
 
 
 # ---------------------------------------------------------------- geometry check

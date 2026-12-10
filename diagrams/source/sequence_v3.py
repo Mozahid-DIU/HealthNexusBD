@@ -52,7 +52,7 @@ class Seq:
                     y += STEP + (22 if s[0] == 'self' else 0)
                     continue
                 xs = [self.x(p) for p in self.involved(s)]
-                pad = self.col_w * 0.42 + depth * 12
+                pad = self.col_w * 0.42 - depth * 14   # a nested frame sits inside its parent
                 frame = {'kind': 'alt', 'top': y - 36, 'x1': min(xs) - pad, 'x2': max(xs) + pad, 'guards': []}
                 items.append(frame)
                 for gi, (guard, sub) in enumerate(s[1]):

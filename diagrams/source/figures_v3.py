@@ -59,72 +59,99 @@ def block():
     X, GW = 20, 1460
     d.group(X, 10, GW, 130, 'Users')
     row(d, ['Patient', 'Doctor', 'Lab', 'Admin'], X, GW, 55, 280, 60)
-    d.group(X, 200, GW, 160, 'Web App (React)')
-    row(d, ['Patient\nDashboard', 'Doctor\nDashboard', 'Lab\nDashboard', 'Admin\nPanel', 'Landing &\nLogin', 'Health\nAssistant'],
-        X, GW, 248, 200, 86)
-    d.group(X, 420, GW, 290, 'Server (Node.js + Express)')
-    row(d, ['Login &\nRoles (JWT)', 'OTP Consent\n& Sessions', 'Records &\nPrescriptions', 'Lab Report\nUpload'], X, GW, 470, 300, 90)
-    row(d, ['AI Summary,\nAlerts & Chat', 'Notifications\n& Reminders', 'Doctor / Lab\nVerification', 'Encryption &\nAudit Log'],
-        X, GW, 590, 300, 90)
-    d.group(X, 770, 700, 200, 'Data')
-    row(d, ['PostgreSQL\n(Neon)', 'File Storage\n(Cloudinary)'], X, 700, 830, 260, 100)
-    d.group(780, 770, 700, 200, 'External Services')
-    row(d, ['Gemini AI', 'SMS Gateway', 'Gmail SMTP'], 780, 700, 845, 190, 70)
+    # three client apps: the public site, the patient Android app around it, the separate admin console
+    d.group(X, 200, 860, 260, 'Public Website (React)')
+    row(d, ['Landing &\nLogin', 'Patient\nDashboard', 'Doctor\nDashboard', 'Lab\nDashboard'], X, 860, 248, 180, 86)
+    row(d, ['Health\nAssistant', 'Command Bar\n(voice / text)', 'Face ID\n(camera)'], X, 860, 352, 200, 86)
+    d.group(900, 200, 270, 260, 'Android App')
+    d.box(930, 248, 210, 86, 'Patient App\n(Capacitor)')
+    d.box(930, 352, 210, 86, 'Push\nNotifications')
+    d.group(1190, 200, 290, 260, 'Admin Console (React)')
+    d.box(1225, 248, 220, 86, 'Admin Panel')
+    d.box(1225, 352, 220, 86, 'Emergency\nReview')
+    d.group(X, 520, GW, 400, 'Server (Node.js + Express)')
+    row(d, ['Login, Roles &\nPhone Verification', 'OTP Consent\n& Sessions', 'Emergency Access\n(nominees, break-glass)',
+            'Records &\nPrescriptions', 'Lab Report\nUpload'], X, GW, 570, 250, 90)
+    row(d, ['AI Summary,\nAlerts & Chat', 'Ask the Chart\n(RAG)', 'HealthNexus-Med\nPrescription Parser',
+            'Command Bar\n(intent)', 'Face ID\nMatching'], X, GW, 685, 250, 90)
+    row(d, ['Notifications\n& Reminders', 'Push Sender\n(FCM)', 'Doctor / Lab\nVerification', 'Encryption &\nAudit Log'],
+        X, GW, 800, 250, 90)
+    d.group(X, 980, 560, 250, 'Data')
+    row(d, ['PostgreSQL\n(Neon)', 'File Storage\n(Cloudinary)'], X, 560, 1055, 220, 100)
+    d.group(620, 980, 860, 250, 'External Services')
+    row(d, ['Gemini AI', 'HealthNexus-Med\n(Modal)', 'Firebase Cloud\nMessaging'], 620, 860, 1025, 240, 76)
+    row(d, ['SMS Gateway\n(BulkSMSBD)', 'Email Relay\n(Apps Script)'], 620, 860, 1125, 240, 76)
     d.line([(750, 140), (750, 200)], 'HTTPS', both=True)
-    d.line([(750, 360), (750, 420)], 'REST API (JSON)', both=True)
-    d.line([(370, 710), (370, 770)], 'Prisma ORM', both=True)
-    d.line([(1130, 710), (1130, 770)], 'HTTPS', both=True)
-    return d.xml(1500, 990)
+    d.line([(750, 460), (750, 520)], 'REST API (JSON)', both=True)
+    d.line([(300, 920), (300, 980)], 'Prisma ORM', both=True)
+    d.line([(1050, 920), (1050, 980)], 'HTTPS', both=True)
+    return d.xml(1500, 1250)
 
 
 # ================================================================ deployment
 def deployment():
     d = Doc('Deployment')
-    d.box(20, 110, 240, 90, "User's Browser\n(phone / laptop)")
-    d.group(360, 40, 340, 230, 'Vercel (CDN)')
-    d.box(400, 110, 260, 100, 'React App\n(static build)')
-    d.group(360, 370, 340, 270, 'Render (Ohio)')
-    d.box(400, 450, 260, 120, 'Node.js API\n(Express + Prisma)')
-    d.box(410, 740, 240, 80, 'GitHub\n(main branch)')
-    d.box(20, 740, 240, 80, 'GitHub Actions')
-    services = ['Neon PostgreSQL', 'Cloudinary', 'Google Gemini API', 'BulkSMSBD (SMS)', 'Gmail SMTP']
-    ys = []
+    # clients
+    d.box(40, 100, 260, 96, 'Android App (APK)\nCapacitor WebView')
+    d.box(40, 260, 260, 96, 'Web Browser\n(patient, doctor, lab)')
+    d.box(40, 440, 260, 96, "Admin's Browser")
+    # Vercel: two separate sites
+    d.group(430, 70, 420, 500, 'Vercel (CDN)')
+    d.box(460, 120, 360, 250, 'Public Site\n(React static build)\nhealthnexus-bd.vercel.app')
+    d.box(460, 430, 360, 116, 'Admin Console\n(React static build)\nhealthnexus-bd-admin.vercel.app')
+    d.line([(300, 148), (460, 148)])
+    d.text(305, 108, 150, 36, 'live site', 'align=center;fontSize=18;')
+    d.line([(300, 308), (460, 308)])
+    d.text(305, 268, 150, 36, 'HTTPS', 'align=center;fontSize=18;')
+    d.line([(300, 488), (460, 488)])
+    d.text(305, 448, 150, 36, 'HTTPS', 'align=center;fontSize=18;')
+    # Render API; every client calls it directly over a shared line on the left
+    d.group(430, 650, 420, 210, 'Render (Ohio)')
+    d.box(480, 710, 320, 120, 'Node.js API\n(Express + Prisma)')
+    for y in (148, 308, 488):
+        d.line([(40, y), (20, y), (20, 790)], '', 'endArrow=none;')
+    d.line([(20, 790), (480, 790)])
+    d.text(40, 796, 380, 30, 'REST API + JWT (HTTPS)', 'align=left;')
+    # outside services the API calls
+    services = ['Firebase Cloud Messaging\n(push to the app)', 'Neon PostgreSQL', 'Cloudinary\n(encrypted PDFs)',
+                'Google Gemini API\n(AI, embeddings, Rx fallback)', 'Modal: HealthNexus-Med\n(prescription model)',
+                'BulkSMSBD (SMS)', 'Google Apps Script\n(email relay to Gmail)']
     for i, s in enumerate(services):
-        y = 40 + i * 130
-        d.box(1060, y, 300, 76, s)
-        ys.append(y + 38)
-    d.line([(260, 155), (400, 155)])
-    d.text(270, 118, 120, 30, 'HTTPS')
-    d.line([(260, 185), (310, 185), (310, 490), (400, 490)])
-    d.text(110, 320, 190, 30, 'REST API + JWT', 'align=right;')
-    for y in ys:
-        d.line([(660, 510), (900, 510), (900, y), (1060, y)])
-    d.line([(530, 740), (530, 570)], '', 'dashed=1;')
-    d.text(540, 660, 150, 30, 'auto deploy', 'align=left;')
-    d.line([(140, 740), (140, 680), (350, 680), (350, 540), (400, 540)], '', 'dashed=1;')
-    d.text(20, 640, 320, 30, 'health check (every 5 min)', 'align=left;')
-    return d.xml(1380, 830)
+        y = 70 + i * 112
+        d.box(1080, y, 360, 80, s)
+        d.line([(800, 770), (960, 770), (960, y + 40), (1080, y + 40)])
+    # FCM delivers the push to the Android app
+    d.line([(1260, 70), (1260, 30), (170, 30), (170, 100)])
+    d.text(560, 0, 260, 30, 'push notification', 'align=center;fontSize=18;')
+    # GitHub: deploys on push to main; Actions keeps the API awake and builds the APK
+    d.box(480, 960, 320, 80, 'GitHub\n(main branch)')
+    d.line([(640, 960), (640, 830)], '', 'dashed=1;')
+    d.text(650, 880, 150, 30, 'auto deploy', 'align=left;')
+    d.line([(800, 1000), (900, 1000), (900, 610), (640, 610), (640, 570)], '', 'dashed=1;jumpStyle=arc;jumpSize=14;')
+    d.text(660, 576, 200, 30, 'auto deploy', 'align=left;')
+    d.box(40, 960, 260, 80, 'GitHub Actions\n(health check, APK build)')
+    d.line([(300, 1000), (400, 1000), (400, 810), (480, 810)], '', 'dashed=1;')
+    d.text(60, 890, 330, 30, 'health check (every 5 min)', 'align=right;')
+    return d.xml(1460, 1050)
 
 
 # ================================================================ gantt chart
 def gantt():
     d = Doc('Gantt Chart')
-    start, end = date(2026, 6, 22), date(2026, 12, 16)
-    X0, X1, top, RH = 300, 1480, 60, 44
+    start, end = date(2026, 6, 22), date(2026, 12, 22)
+    X0, X1, top, RH = 300, 1480, 60, 48
     px = lambda day: round(X0 + (day - start).days / (end - start).days * (X1 - X0))
+    # The phases and dates of the timeline table in report/source/ch1.py (Section 1.6).
     tasks = [
-        ('Proposal & requirements', date(2026, 6, 22), date(2026, 7, 1)),
-        ('SRS, UML & DB design', date(2026, 7, 1), date(2026, 7, 12)),
-        ('Mid-defense preparation', date(2026, 7, 13), date(2026, 7, 23)),
-        ('UI/UX design (Figma)', date(2026, 7, 24), date(2026, 8, 12)),
-        ('Backend core', date(2026, 8, 12), date(2026, 8, 30)),
-        ('Security & testing', date(2026, 9, 1), date(2026, 10, 19)),
-        ('Frontend setup', date(2026, 10, 19), date(2026, 10, 25)),
-        ('Dashboards (all roles)', date(2026, 10, 26), date(2026, 11, 12)),
-        ('Landing page & login', date(2026, 11, 12), date(2026, 11, 14)),
-        ('AI features', date(2026, 11, 14), date(2026, 11, 16)),
-        ('Deployment & SMS', date(2026, 11, 15), date(2026, 11, 24)),
-        ('Report & diagrams', date(2026, 11, 20), date(2026, 11, 30)),
+        ('1. Planning', date(2026, 6, 22), date(2026, 7, 12)),
+        ('2. Mid-defense', date(2026, 7, 13), date(2026, 7, 23)),
+        ('3. UI/UX design', date(2026, 7, 24), date(2026, 8, 12)),
+        ('4. Backend', date(2026, 8, 12), date(2026, 8, 30)),
+        ('5. Security and testing', date(2026, 9, 1), date(2026, 10, 19)),
+        ('6. Frontend', date(2026, 10, 19), date(2026, 11, 14)),
+        ('7. AI and deployment', date(2026, 11, 14), date(2026, 11, 24)),
+        ('8. Report', date(2026, 11, 20), date(2026, 11, 30)),
+        ('9. Version 2', date(2026, 12, 4), date(2026, 12, 10)),
     ]
     bottom = top + RH * len(tasks)
     d.box(20, top - 50, X1 - 20, bottom - top + 50, '', 'fillColor=none;')
@@ -140,15 +167,24 @@ def gantt():
         d.text(30, y, X0 - 40, RH, name, 'align=left;')
         x1 = px(a)
         d.box(x1, y + 10, max(px(b) - x1, 8), RH - 20, '', 'fillColor=#dae8fc;strokeColor=#6c8ebf;')
-    milestones = [('Proposal', date(2026, 7, 1)), ('Mid-defense', date(2026, 7, 23)), ('Backend done', date(2026, 8, 30)),
-                  ('Live', date(2026, 11, 19)), ('Submission', date(2026, 11, 30))]
+    milestones = [('M1 Proposal', date(2026, 7, 1)), ('M2 Mid-defense', date(2026, 7, 23)),
+                  ('M3 Backend done', date(2026, 8, 30)), ('M4 Live', date(2026, 11, 19)),
+                  ('M5 Report submitted', date(2026, 11, 30)), ('M6 Version 2 live', date(2026, 12, 10)),
+                  ('M7 Final defense', date(2026, 12, 13))]
     my = bottom + 30
     d.text(30, my - 10, X0 - 40, 40, 'Milestones', 'align=left;fontStyle=1;')
+    LATE_END = 1200   # M4-M7 fall within three weeks: their labels stack left of them, joined by thin leaders
     for i, (name, day) in enumerate(milestones):
         x = px(day)
         d.box(x - 10, my, 20, 20, '', 'rhombus;fillColor=#000000;')
-        d.text(x - 80, my + 22 + (i % 2) * 26, 160, 26, name, 'align=center;fontSize=18;')
-    return d.xml(1500, my + 90)
+        lw = len(name) * 10 + 20
+        if i < 3:
+            d.text(x - lw / 2, my + 22 + (i % 2) * 26, lw, 26, name, 'align=center;fontSize=18;')
+            continue
+        ly = my + 26 + (i - 3) * 28
+        d.text(LATE_END - lw, ly, lw, 26, name, 'align=right;fontSize=18;')
+        d.line([(x, my + 20), (x, ly + 13), (LATE_END + 6, ly + 13)], '', 'endArrow=none;strokeColor=#888888;')
+    return d.xml(1500, my + 150)
 
 
 OUT.mkdir(parents=True, exist_ok=True)
