@@ -1,10 +1,9 @@
 # HealthNexus BD — Architecture
 
 > System design and folder structure. Pairs with
-> [SRS](../HealthNexus-BD-SRS.md), [Database](../HealthNexus-BD-Database.md),
-> [UML](../HealthNexus-BD-UML.md), and the Prisma schema. The schema the app uses is
-> `backend/prisma/schema.prisma`; the copy at the repository root (`prisma/schema.prisma`) is
-> the older v1 design and is not kept in step.
+> [SRS](HealthNexus-BD-SRS.md), [Database](HealthNexus-BD-Database.md),
+> [UML](HealthNexus-BD-UML.md), and the Prisma schema the app uses,
+> `backend/prisma/schema.prisma`.
 
 ## 1. Stack
 

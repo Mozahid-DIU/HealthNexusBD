@@ -572,7 +572,7 @@ HealthNexus BD uses a normalized relational schema. A single `users` table holds
 | ai_summaries | id (PK), record_id (FK) | summary, interaction_alerts, allergy_alerts, model | record (1) — (N) summaries |
 | audit_logs | id (PK), actor_user_id (FK), patient_id (FK) | action, resource, ip_address, created_at | users/patient (1) — (N) logs |
 
-_(Full PostgreSQL DDL and Prisma schema are maintained in `HealthNexus-BD-Database.md` and `prisma/schema.prisma`.)_
+_(Full PostgreSQL DDL and Prisma schema are maintained in `HealthNexus-BD-Database.md` and `backend/prisma/schema.prisma`.)_
 
 ## 7.5 Activity Diagram
 
