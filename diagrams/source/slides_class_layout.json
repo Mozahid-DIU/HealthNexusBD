@@ -1,0 +1,26 @@
+[
+ [
+  "Prescription",
+  "Doctor"
+ ],
+ [
+  "AiSummary",
+  "MedicalRecord",
+  "OtpToken",
+  "AccessSession"
+ ],
+ [
+  "Nominee",
+  "Patient",
+  "Admin"
+ ],
+ [
+  "Notification",
+  "LabReport",
+  "AuditLog",
+  "User"
+ ],
+ [
+  "DiagnosticLab"
+ ]
+]

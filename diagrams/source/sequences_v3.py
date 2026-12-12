@@ -67,7 +67,7 @@ def approval():
             ]),
         ]),
         m('admin', 'console', 'Open verifications'),
-        m('console', 'api', 'GET pending doctors'),
+        m('console', 'api', 'GET /admin/doctors'),
         m('api', 'db', 'Find pending doctors'),
         r('db', 'api', 'Applications'),
         r('api', 'console', 'Application list'),
@@ -75,13 +75,13 @@ def approval():
         alt([
             ('approve', [
                 m('admin', 'console', 'Approve'),
-                m('console', 'api', 'POST /approve'),
+                m('console', 'api', 'POST /admin/doctors/:id/approve'),
                 m('api', 'db', 'Set status active'),
                 r('api', 'console', 'Approved'),
             ]),
             ('reject', [
                 m('admin', 'console', 'Reject with reason'),
-                m('console', 'api', 'POST /reject'),
+                m('console', 'api', 'POST /admin/doctors/:id/reject'),
                 m('api', 'db', 'Suspend, save reason'),
                 r('api', 'console', 'Rejected'),
             ]),
@@ -124,17 +124,20 @@ def consent():
 
 
 def visit():
-    s = Seq('Visit and AI Summary', [('doctor', 'Doctor', 'actor'), WEB, API, DB, ('ai', 'Gemini AI', 'box')])
+    s = Seq('Visit and AI Summary', [('doctor', 'Doctor', 'actor'), WEB, API, DB, ('ai', 'Gemini AI', 'box')], col_w=360)
     m, r, me, alt = s.msg, s.ret, s.selfc, s.alt
     s.add(
         m('doctor', 'web', 'Save visit & medicines'),
-        m('web', 'api', 'POST /records'),
+        m('web', 'api', 'POST /doctor/records'),
         m('api', 'db', 'Check session'),
         me('api', 'Encrypt note'),
-        m('api', 'db', 'Save visit, prescription'),
+        m('api', 'db', 'Save visit'),
+        r('api', 'web', '201 Created'),
+        m('web', 'api', 'POST /records/:id/prescription'),
+        m('api', 'db', 'Save prescription'),
         r('api', 'web', '201 Created'),
         m('doctor', 'web', 'Generate AI summary'),
-        m('web', 'api', 'POST /ai-summary'),
+        m('web', 'api', 'POST /records/:id/ai-summary'),
         m('api', 'db', 'Get record & allergies'),
         r('db', 'api', 'Data'),
         me('api', 'Remove identity'),
@@ -188,13 +191,13 @@ def upload():
 
 def emergency():
     s = Seq('Emergency Access', [('doctor', 'Doctor', 'actor'), WEB, API, DB, ('sms', 'SMS Gateway', 'box'),
-                                 ('nominee', 'Nominee', 'actor')])
+                                 ('nominee', 'Nominee', 'actor')], col_w=400)
     m, r, me, alt = s.msg, s.ret, s.selfc, s.alt
     s.add(
         m('doctor', 'web', 'Emergency + reason'),
         alt([
             ('a nominee can be reached', [
-                m('web', 'api', 'POST /emergency/nominee'),
+                m('web', 'api', 'POST /consent/emergency/nominee'),
                 m('api', 'db', 'Find verified nominees'),
                 me('api', 'Create & hash code'),
                 m('api', 'sms', 'Send code'),
@@ -206,7 +209,7 @@ def emergency():
                 m('api', 'sms', 'Tell the patient'),
             ]),
             ('no time, or no nominee', [
-                m('web', 'api', 'POST /break-glass'),
+                m('web', 'api', 'POST /consent/emergency/break-glass'),
                 m('api', 'db', 'Count uses today'),
                 m('api', 'db', 'Read-only session, audit'),
                 m('api', 'sms', 'Tell patient, nominees'),
