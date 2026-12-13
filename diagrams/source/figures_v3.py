@@ -170,7 +170,7 @@ def gantt():
     milestones = [('M1 Proposal', date(2026, 7, 1)), ('M2 Mid-defense', date(2026, 7, 23)),
                   ('M3 Backend done', date(2026, 8, 30)), ('M4 Live', date(2026, 11, 19)),
                   ('M5 Report submitted', date(2026, 11, 30)), ('M6 Version 2 live', date(2026, 12, 10)),
-                  ('M7 Final defense', date(2026, 12, 13))]
+                  ('M7 Final defense', date(2026, 12, 15))]
     my = bottom + 30
     d.text(30, my - 10, X0 - 40, 40, 'Milestones', 'align=left;fontStyle=1;')
     LATE_END = 1200   # M4-M7 fall within three weeks: their labels stack left of them, joined by thin leaders
