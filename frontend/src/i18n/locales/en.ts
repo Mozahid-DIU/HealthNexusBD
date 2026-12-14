@@ -198,6 +198,10 @@ export const en = {
       adminElsewhere: 'Admins sign in on the admin console.',
       openAdmin: 'Open the admin console',
     },
+    demo: {
+      title: 'One-click demo',
+      admin: 'Console',
+    },
     register: {
       title: 'Create your account',
       subtitle: 'Choose your role to get started.',

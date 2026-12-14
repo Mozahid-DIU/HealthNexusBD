@@ -200,6 +200,10 @@ export const bn: CoreMessages = {
       adminElsewhere: 'অ্যাডমিনরা অ্যাডমিন কনসোলে সাইন ইন করেন।',
       openAdmin: 'অ্যাডমিন কনসোল খুলুন',
     },
+    demo: {
+      title: 'এক ক্লিকে ডেমো',
+      admin: 'কনসোল',
+    },
     register: {
       title: 'আপনার অ্যাকাউন্ট খুলুন',
       subtitle: 'শুরু করতে আপনার ভূমিকা বেছে নিন।',

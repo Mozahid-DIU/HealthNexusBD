@@ -5,6 +5,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { AuthLayout } from './AuthLayout'
+import { DemoAccounts } from './DemoAccounts'
 import { loginSchema, type LoginValues } from './schemas'
 import { authApi } from './api'
 import { fromState, routeForUser } from './redirect'
@@ -115,6 +116,12 @@ export function LoginPage() {
         </Button>
         <SlowServerHint active={mutation.isPending} />
       </form>
+
+      <DemoAccounts
+        onPick={(values) => mutation.mutate(values)}
+        pending={mutation.isPending ? mutation.variables.identifier : undefined}
+        disabled={mutation.isPending}
+      />
     </AuthLayout>
   )
 }
