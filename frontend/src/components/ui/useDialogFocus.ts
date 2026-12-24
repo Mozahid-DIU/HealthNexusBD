@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
+import { pushBackHandler } from '@/lib/backStack'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -46,6 +47,10 @@ export function useDialogFocus(
     }
     openDialogs.push(id)
     ;(focusables()[0] ?? panel).focus()
+    // The phone's Back closes it like Esc (a dialog that must be answered stays open).
+    const removeBack = pushBackHandler(() => {
+      if (dismissibleRef.current) onCloseRef.current()
+    })
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isTop()) return
@@ -76,6 +81,7 @@ export function useDialogFocus(
     document.addEventListener('keydown', onKeyDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
+      removeBack()
       const index = openDialogs.indexOf(id)
       if (index !== -1) openDialogs.splice(index, 1)
       if (openDialogs.length === 0) document.body.style.overflow = savedOverflow

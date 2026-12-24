@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { ChatAttachment } from '../types'
 import { useAssistantChat } from './useAssistantChat'
+import { useBackHandler } from '@/lib/useBackHandler'
 import { clearChats, deleteChat, historyKey, loadChats, saveChat, type SavedChat } from './chatHistory'
 
 // v2: the assistant also reads the medicines your doctors prescribed. v3: chats are kept on
@@ -64,6 +65,9 @@ export function AssistantSessionProvider({ userId, children }: { userId: string;
   const [currentChatId, setCurrentChatId] = useState(newChatId)
   const [showingHistory, setShowingHistory] = useState(false)
   const { reset, load, entries, pending } = chat
+
+  // The phone's Back leaves History for the chat, as the "Back to the chat" link does.
+  useBackHandler(showingHistory, () => setShowingHistory(false))
 
   // A question sent from anywhere (command bar, "Explain" links) brings the chat back into view.
   useEffect(() => {

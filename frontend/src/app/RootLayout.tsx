@@ -2,9 +2,11 @@ import { Outlet, ScrollRestoration } from 'react-router-dom'
 import { Spinner } from '@/components/ui/Feedback'
 import { SlowServerHint } from '@/components/ui/SlowServerHint'
 import { Toaster } from '@/components/ui/Toaster'
+import { useNativeBack } from './useNativeBack'
 
-/** Wraps every page: toasts and scroll restoration on navigation. */
+/** Wraps every page: toasts, scroll restoration on navigation, and the phone's Back in the app. */
 export function RootLayout() {
+  useNativeBack()
   return (
     <>
       <Outlet />

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { History, Maximize2, Plus, Sparkles, X } from 'lucide-react'
 import { AssistantConversation } from './AssistantConversation'
+import { useBackHandler } from '@/lib/useBackHandler'
 import { useAssistantSession } from './AssistantSession'
 
 const HEADER_BUTTON =
@@ -17,6 +18,8 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const { chat, consented, newChat, history, showingHistory, setShowingHistory } = useAssistantSession()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
+  // The phone's Back closes the panel (full screen there) rather than the page behind it.
+  useBackHandler(true, onClose)
 
   // Before agreeing there is no message box to focus: start at the panel itself. Only on
   // opening; agreeing then moves focus to the message box.
