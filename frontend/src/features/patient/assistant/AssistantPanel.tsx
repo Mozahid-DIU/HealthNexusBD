@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Maximize2, Plus, Sparkles, X } from 'lucide-react'
+import { History, Maximize2, Plus, Sparkles, X } from 'lucide-react'
 import { AssistantConversation } from './AssistantConversation'
 import { useAssistantSession } from './AssistantSession'
 
@@ -14,7 +14,7 @@ const HEADER_BUTTON =
  */
 export function AssistantPanel({ onClose }: { onClose: () => void }) {
   const { t } = useTranslation()
-  const { chat, consented, newChat } = useAssistantSession()
+  const { chat, consented, newChat, history, showingHistory, setShowingHistory } = useAssistantSession()
   const titleId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
 
@@ -56,7 +56,18 @@ export function AssistantPanel({ onClose }: { onClose: () => void }) {
           <p className="truncate text-xs text-white/80">{t('dashboard.assistant.tagline')}</p>
         </div>
         <div className="relative flex shrink-0 items-center">
-          {consented && chat.entries.length > 0 && (
+          {consented && history.length > 0 && !showingHistory && (
+            <button
+              type="button"
+              onClick={() => setShowingHistory(true)}
+              aria-label={t('patient.assistant.historyOpen')}
+              title={t('patient.assistant.historyOpen')}
+              className={HEADER_BUTTON}
+            >
+              <History aria-hidden className="h-4.5 w-4.5" />
+            </button>
+          )}
+          {consented && (chat.entries.length > 0 || showingHistory) && (
             <button type="button" onClick={newChat} aria-label={t('patient.assistant.newChat')} title={t('patient.assistant.newChat')} className={HEADER_BUTTON}>
               <Plus aria-hidden className="h-4.5 w-4.5" />
             </button>

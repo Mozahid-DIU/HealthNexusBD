@@ -45,7 +45,7 @@ export function turnsToSend(entries: ChatEntry[]): { turns: ChatTurn[]; trimmed:
   return { turns, trimmed: turns.length < answered.length }
 }
 
-/** A Health Assistant conversation. It lives only in this page's memory: nothing is saved. */
+/** A Health Assistant conversation (the session saves it on this device, see chatHistory). */
 export function useAssistantChat() {
   const lang = useLanguage()
   const [entries, setEntries] = useState<ChatEntry[]>([])
@@ -118,5 +118,20 @@ export function useAssistantChat() {
     setTrimmed(false)
   }, [mutation])
 
-  return { entries, send, retry, reset, pending: mutation.isPending, error: mutation.error, trimmed }
+  /** Continue a saved chat: its messages come back, and new questions carry them as history. */
+  const load = useCallback(
+    (saved: ChatEntry[]) => {
+      generation.current += 1
+      mutation.reset()
+      // Fresh ids: the counter restarted with the page, so saved ones could repeat. A last
+      // question whose answer never came (they left or reloaded meanwhile) can be sent again.
+      setEntries(
+        saved.map((e, i) => ({ ...e, id: nextId(), ...(i === saved.length - 1 && e.role === 'user' ? { failed: true } : {}) })),
+      )
+      setTrimmed(false)
+    },
+    [mutation],
+  )
+
+  return { entries, send, retry, reset, load, pending: mutation.isPending, error: mutation.error, trimmed }
 }

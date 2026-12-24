@@ -61,7 +61,7 @@ export function ChatMessage({
         {entry.failed && (
           <p role="alert" className="mt-1.5 flex items-center gap-2 text-xs font-semibold text-red-600">
             <CircleAlert aria-hidden className="h-3.5 w-3.5" />
-            {canRetry && errorText ? errorText : t('errors.aiUnavailable')}
+            {canRetry && errorText ? errorText : t('patient.assistant.noAnswer')}
             {canRetry && (
               <button
                 type="button"

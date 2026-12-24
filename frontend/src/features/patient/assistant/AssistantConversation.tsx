@@ -5,6 +5,7 @@ import { Paperclip, SendHorizontal, Sparkles, X } from 'lucide-react'
 import { translateApiError } from '@/lib/errors'
 import type { TranslationKey } from '@/i18n'
 import { patientApi, patientKeys } from '../api'
+import { AssistantHistory } from './AssistantHistory'
 import { AttachPicker } from './AttachPicker'
 import { useAssistantSession } from './AssistantSession'
 import { ChatMessage, ThinkingBubble } from './ChatMessage'
@@ -93,7 +94,7 @@ function Welcome({ compact, onSuggest }: { compact: boolean; onSuggest: (suggest
 export function AssistantConversation({ compact = false, autoFocus = false }: { compact?: boolean; autoFocus?: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const { chat, consented, accept, draft, setDraft, attachment, setAttachment } = useAssistantSession()
+  const { chat, consented, accept, draft, setDraft, attachment, setAttachment, showingHistory } = useAssistantSession()
   const [pickerOpen, setPickerOpen] = useState(false)
   const scrollRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -168,6 +169,8 @@ export function AssistantConversation({ compact = false, autoFocus = false }: { 
       </div>
     )
   }
+
+  if (showingHistory) return <AssistantHistory compact={compact} />
 
   const last = chat.entries[chat.entries.length - 1]
   const errorText = chat.error ? translateApiError(chat.error, t) : undefined

@@ -49,7 +49,7 @@ function backend(chat: Parameters<typeof mockApi>[0][string] = reply('Hello!')) 
 }
 
 const chatCalls = (calls: Call[]) => calls.filter((c) => c.path === '/assistant/chat')
-const consentGiven = () => localStorage.setItem('healthnexus-assistant-consent:v2:u-p', 'yes')
+const consentGiven = () => localStorage.setItem('healthnexus-assistant-consent:v3:u-p', 'yes')
 
 beforeEach(() => {
   vi.unstubAllGlobals()
@@ -82,10 +82,13 @@ describe('Health Assistant', () => {
 
   it('asks again when the terms changed: an agreement to the old terms no longer counts', async () => {
     localStorage.setItem('healthnexus-assistant-consent:u-p', 'yes')
+    // v2 agreed to "chats are not saved"; v3 keeps them on the device for History.
+    localStorage.setItem('healthnexus-assistant-consent:v2:u-p', 'yes')
     backend()
     renderRoutes(routes, '/patient/assistant')
 
     expect(await screen.findByText(/the medicines your doctors prescribed in the last 90 days/)).toBeInTheDocument()
+    expect(screen.getByText(/kept only on this phone or computer, so you can find them again in History/)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Start chatting' })).toBeDisabled()
   })
 
@@ -233,6 +236,184 @@ describe('Health Assistant', () => {
 
     await waitFor(() => expect(chatCalls(calls)).toHaveLength(1))
     expect(chatCalls(calls)[0]?.body).toMatchObject({ lang: 'bn', messages: [{ role: 'user', text: 'ডায়াবেটিস থাকলে কী খাওয়া উচিত?' }] })
+  })
+})
+
+describe('Health Assistant history', () => {
+  const ask = async (text: string) => userEvent.type(await screen.findByLabelText('Your question'), `${text}{Enter}`)
+
+  it('keeps earlier chats on this device and continues one where it stopped', async () => {
+    consentGiven()
+    const { calls } = backend(reply('Hello!'))
+    renderRoutes(routes, '/patient/assistant')
+
+    await ask('What is HbA1c?')
+    await screen.findByText('Hello!')
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    expect(screen.queryByText('Hello!')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    expect(screen.getByText(/Saved only on this phone or computer, never on our servers/)).toBeInTheDocument()
+    const list = screen.getByRole('list', { name: 'History' })
+    await userEvent.click(within(list).getByRole('button', { name: /^What is HbA1c\?/ }))
+
+    const log = await screen.findByRole('log')
+    expect(within(log).getByText('What is HbA1c?')).toBeInTheDocument()
+    expect(within(log).getByText('Hello!')).toBeInTheDocument()
+
+    // Asking more sends the earlier turns, with the server's own signature on its answer.
+    await ask('And the normal range?')
+    await waitFor(() => expect(chatCalls(calls)).toHaveLength(2))
+    expect(chatCalls(calls)[1]?.body).toMatchObject({
+      messages: [
+        { role: 'user', text: 'What is HbA1c?' },
+        { role: 'model', text: 'Hello!', sig: 'sig:Hello!' },
+        { role: 'user', text: 'And the normal range?' },
+      ],
+    })
+  })
+
+  it('offers to ask again when a saved chat stopped before its answer came', async () => {
+    consentGiven()
+    localStorage.setItem(
+      'healthnexus-assistant-history:v1:u-p',
+      JSON.stringify([{ id: 'c1', title: 'Is fever dangerous?', updatedAt: Date.now(), entries: [{ id: 'm1', role: 'user', text: 'Is fever dangerous?' }] }]),
+    )
+    const { calls } = backend(reply('Usually not.'))
+    renderRoutes(routes, '/patient/assistant')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'History' }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'History' })).getByRole('button', { name: /^Is fever dangerous\?/ }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+    expect(await screen.findByText('Usually not.')).toBeInTheDocument()
+    expect(chatCalls(calls)[0]?.body).toMatchObject({ messages: [{ role: 'user', text: 'Is fever dangerous?' }] })
+  })
+
+  it('going back to the chat still waiting for its answer keeps the answer', async () => {
+    consentGiven()
+    let answer: (r: ReturnType<typeof reply>) => void = () => undefined
+    backend(() => new Promise((resolve) => (answer = resolve)))
+    renderRoutes(routes, '/patient/assistant')
+
+    await ask('Is fever dangerous?')
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    await userEvent.click(within(screen.getByRole('list', { name: 'History' })).getByRole('button', { name: /^Is fever dangerous\?/ }))
+    answer(reply('Usually not.'))
+
+    expect(await screen.findByText('Usually not.')).toBeInTheDocument()
+    expect(screen.queryByText('No answer came for this question.')).not.toBeInTheDocument()
+  })
+
+  it('deleting the open chat empties it but stays in History', async () => {
+    consentGiven()
+    backend(reply('Answer.'))
+    renderRoutes(routes, '/patient/assistant')
+    await ask('First question')
+    await screen.findByText('Answer.')
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await ask('Second question')
+    await waitFor(() => expect(screen.getAllByText('Answer.')).toHaveLength(1))
+
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    const list = () => screen.getByRole('list', { name: 'History' })
+    await userEvent.click(within(list()).getByRole('button', { name: 'Delete “Second question”' }))
+    await userEvent.click(within(list()).getByRole('button', { name: 'Delete' }))
+
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Start a new chat' })).toBeInTheDocument()
+  })
+
+  it('follows a delete made in another tab, and does not save the deleted chat back', async () => {
+    consentGiven()
+    const { calls } = backend(reply('Answer.'))
+    renderRoutes(routes, '/patient/assistant')
+    await ask('Private question')
+    await screen.findByText('Answer.')
+
+    // The other tab deletes everything.
+    localStorage.removeItem('healthnexus-assistant-history:v1:u-p')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'healthnexus-assistant-history:v1:u-p' }))
+
+    expect(await screen.findByText(/What would you like to know about your health/)).toBeInTheDocument()
+    await ask('A new question')
+    await waitFor(() => expect(chatCalls(calls)).toHaveLength(2))
+    expect(chatCalls(calls)[1]?.body).toMatchObject({ messages: [{ role: 'user', text: 'A new question' }] })
+    expect(localStorage.getItem('healthnexus-assistant-history:v1:u-p')).not.toContain('Private question')
+  })
+
+  it('is still there after the page is reloaded', async () => {
+    consentGiven()
+    backend(reply('Eat more vegetables.'))
+    const { unmount } = renderRoutes(routes, '/patient/assistant')
+    await ask('What should I eat?')
+    await screen.findByText('Eat more vegetables.')
+    unmount()
+
+    renderRoutes(routes, '/patient/assistant')
+    await userEvent.click(await screen.findByRole('button', { name: 'History' }))
+    expect(within(screen.getByRole('list', { name: 'History' })).getByText('What should I eat?')).toBeInTheDocument()
+  })
+
+  it('searches, deletes one chat after asking, and deletes everything', async () => {
+    consentGiven()
+    backend(reply('Answer.'))
+    renderRoutes(routes, '/patient/assistant')
+    await ask('Diabetes diet')
+    await screen.findByText('Answer.')
+    await userEvent.click(screen.getByRole('button', { name: 'New chat' }))
+    await ask('Blood pressure tips')
+    await waitFor(() => expect(screen.getAllByText('Answer.')).toHaveLength(1))
+    await screen.findByText('Answer.')
+
+    await userEvent.click(screen.getByRole('button', { name: 'History' }))
+    const list = () => screen.getByRole('list', { name: 'History' })
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(2)
+
+    await userEvent.type(screen.getByRole('searchbox', { name: 'Search your questions and answers' }), 'diabetes')
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(1)
+    await userEvent.type(screen.getByRole('searchbox'), ' insulin')
+    expect(screen.getByText('No chat mentions “diabetes insulin”.')).toBeInTheDocument()
+    await userEvent.clear(screen.getByRole('searchbox'))
+
+    await userEvent.click(within(list()).getByRole('button', { name: 'Delete “Diabetes diet”' }))
+    await userEvent.click(within(list()).getByRole('button', { name: 'Delete' }))
+    expect(within(list()).getAllByRole('listitem')).toHaveLength(1)
+    expect(within(list()).queryByText('Diabetes diet')).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete all history' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    // Nothing left to show: back to a fresh chat, and no History button.
+    expect(screen.getByText(/What would you like to know about your health/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'History' })).not.toBeInTheDocument()
+    expect(localStorage.getItem('healthnexus-assistant-history:v1:u-p')).toBeNull()
+  })
+
+  it('is deleted when the patient logs out', async () => {
+    consentGiven()
+    backend(reply('Hello!'))
+    renderRoutes(routes, '/patient/assistant')
+    await ask('Hi')
+    await screen.findByText('Hello!')
+    expect(localStorage.getItem('healthnexus-assistant-history:v1:u-p')).not.toBeNull()
+
+    useAuthStore.getState().clear()
+
+    expect(localStorage.getItem('healthnexus-assistant-history:v1:u-p')).toBeNull()
+  })
+
+  it('opens from the corner panel too', async () => {
+    consentGiven()
+    backend(reply('Hello!'))
+    renderRoutes(routes, '/patient/records')
+    await userEvent.click(await screen.findByRole('button', { name: 'Open the Health Assistant' }))
+    const panel = await screen.findByRole('dialog', { name: /Health Assistant/ })
+    await userEvent.type(await within(panel).findByLabelText('Your question'), 'Hi{Enter}')
+    await within(panel).findByText('Hello!')
+
+    await userEvent.click(within(panel).getByRole('button', { name: 'Earlier chats' }))
+    expect(within(panel).getByRole('list', { name: 'History' })).toBeInTheDocument()
+    expect(within(panel).getByText('Open now')).toBeInTheDocument()
   })
 })
 

@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { queryClient } from '@/lib/queryClient'
+import { clearAllAssistantHistory } from '@/lib/assistantHistoryStore'
 import { clearAllVisitDrafts } from '@/lib/visitDraftStore'
 import type { AuthUser } from '@/types/api'
 
@@ -52,6 +53,8 @@ export const useAuthStore = create<AuthState>()(
       clear: () => {
         queryClient.clear()
         clearAllVisitDrafts()
+        // "Log out" also deletes saved assistant chats; a session that merely expired keeps them.
+        clearAllAssistantHistory()
         set({ ...SIGNED_OUT, signOutReason: null })
       },
       endSession: (reason) => {
