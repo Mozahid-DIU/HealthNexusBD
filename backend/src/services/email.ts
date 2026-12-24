@@ -66,11 +66,11 @@ interface Mail {
 }
 
 /** The relay writes the email itself; it is only told where, which code and for how long. */
-async function sendWithRelay(to: string, code: string): Promise<void> {
+async function sendWithRelay(to: string, code: string, minutes: number): Promise<void> {
   const res = await fetch(env.EMAIL_SCRIPT_URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ secret: env.EMAIL_SCRIPT_SECRET, to, code, minutes: env.OTP_TTL_MINUTES }),
+    body: JSON.stringify({ secret: env.EMAIL_SCRIPT_SECRET, to, code, minutes }),
     redirect: 'follow', // Apps Script answers through a redirect to googleusercontent.com
     signal: AbortSignal.timeout(RELAY_TIMEOUT_MS),
   })
@@ -100,16 +100,28 @@ async function sendWithBrevo(mail: Mail): Promise<void> {
   }
 }
 
-export async function sendPasswordResetOtp(to: string, code: string): Promise<EmailResult> {
-  const subject = 'HealthNexus BD — Password reset code'
+/**
+ * The code is in the subject: it shows in the inbox and the phone's notification, and a
+ * new code is not folded into the earlier email's thread, where it is easy to miss.
+ */
+export function resetSubject(code: string): string {
+  return `${code} is your HealthNexus BD password reset code`
+}
+
+export async function sendPasswordResetOtp(
+  to: string,
+  code: string,
+  minutes: number = env.OTP_TTL_MINUTES,
+): Promise<EmailResult> {
+  const subject = resetSubject(code)
   const text =
     `Your password reset code is ${code}. ` +
-    `It expires in ${env.OTP_TTL_MINUTES} minutes. ` +
+    `It expires in ${minutes} minutes. ` +
     `If you did not request this, you can safely ignore this email.`
   const html =
     `<p>Your HealthNexus BD password reset code is:</p>` +
     `<p style="font-size:24px;font-weight:bold;letter-spacing:3px">${code}</p>` +
-    `<p>It expires in ${env.OTP_TTL_MINUTES} minutes. If you did not request this, ignore this email.</p>`
+    `<p>It expires in ${minutes} minutes. If you did not request this, ignore this email.</p>`
 
   if (!isEmailConfigured()) {
     // Never write a reset code into production logs.
@@ -120,7 +132,7 @@ export async function sendPasswordResetOtp(to: string, code: string): Promise<Em
 
   const via = relayConfigured() ? 'relay' : env.BREVO_API_KEY ? 'brevo' : 'smtp'
   const mail = { to, subject, text, html }
-  if (via === 'relay') await sendWithRelay(to, code)
+  if (via === 'relay') await sendWithRelay(to, code, minutes)
   else if (via === 'brevo') await sendWithBrevo(mail)
   else await getTransporter().sendMail({ from: env.EMAIL_FROM, ...mail })
   logger.info({ via }, 'Password reset OTP emailed')

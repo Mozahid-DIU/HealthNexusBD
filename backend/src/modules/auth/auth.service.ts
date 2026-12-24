@@ -13,6 +13,7 @@ import { logger } from '../../utils/logger.ts'
 import { parseAccountIdentifier, type AccountLookup } from '../../utils/identifier.ts'
 import { protectNid } from '../../utils/nid.ts'
 import { consumeRegistrationToken } from './phoneVerification.ts'
+import { resetBudget } from './resetBudget.ts'
 import type {
   LoginInput,
   RegisterInput,
@@ -24,6 +25,15 @@ const GENERIC_RESET_MESSAGE = 'If an account exists, a reset code has been sent.
 /** Reset codes cost an SMS each: one a minute and five an hour per account at most. */
 const RESET_RESEND_COOLDOWN_MS = 60_000
 const RESET_MAX_PER_HOUR = 5
+/** Email can take minutes to arrive (and may land in Spam), so its code lasts longer than an SMS one. */
+export const EMAIL_RESET_TTL_MINUTES = 10
+/**
+ * Asking again does not cancel the earlier codes: a slow email that arrives after the
+ * second request still works. The newest few unexpired codes are all accepted.
+ */
+const RESET_CODES_ACCEPTED = 3
+const RESET_LIMIT_MESSAGE =
+  'You have asked for 5 codes in the last hour. Use the latest code you received, or try again later.'
 /** One answer for every way a reset code can be wrong, so it never reveals an account. */
 const INVALID_RESET_CODE = 'Invalid or expired code. Check it, or request a new one.'
 /**
@@ -274,22 +284,28 @@ export async function logout(userId: string) {
  */
 export async function forgotPassword(identifier: string) {
   const startedAt = Date.now()
+  const turn = resetBudget.take(identifier)
+  if (turn.kind === 'limit') throw new AppError(RESET_LIMIT_MESSAGE, 429, 'RESET_LIMIT')
   const lookup = parseAccountIdentifier(identifier)
   const user = await findAccount(lookup)
   const code = generateOtpCode()
   const codeHash = await hashOtp(code) // hashed for every request: same work either way
 
   let devOtp: string | undefined
-  const tokenId = lookup && user ? await issueResetCode(user.id, codeHash) : null
+  // The account was found by what was typed, so an email lookup means it has that email.
+  const email = lookup && 'email' in lookup ? lookup.email : null
+  const ttlMinutes = email ? EMAIL_RESET_TTL_MINUTES : env.OTP_TTL_MINUTES
+  const tokenId = lookup && user ? await issueResetCode(user.id, codeHash, ttlMinutes) : null
   if (lookup && user && tokenId) {
-    // The account was found by what was typed, so an email lookup means it has that email.
-    const email = 'email' in lookup ? lookup.email : null
     const simulated = email ? !isEmailConfigured() : smsIsSimulated(user.phone)
     // Sent after answering: a slow gateway must not reveal that the account exists.
     const delivery = email
-      ? sendPasswordResetOtp(email, code)
+      ? sendPasswordResetOtp(email, code, ttlMinutes)
       : sendSms(user.phone, resetSmsText(code), 'password reset')
-    delivery.catch((err: unknown) => releaseUndelivered(user.id, tokenId, err))
+    delivery.catch((err: unknown) => {
+      if (turn.kind === 'go') turn.release()
+      return releaseUndelivered(user.id, tokenId, err)
+    })
     // Local testing only: show the code when nothing is really sent. Never in
     // production, where it would let anyone reset any account.
     if (simulated && env.NODE_ENV !== 'production') devOtp = code
@@ -323,7 +339,7 @@ async function releaseUndelivered(userId: string, tokenId: string, err: unknown)
  * last hour (each may be an SMS). Locked per account, so parallel requests can't all
  * pass the check at once. Returns the new code's id, or null when none was issued.
  */
-async function issueResetCode(userId: string, codeHash: string): Promise<string | null> {
+async function issueResetCode(userId: string, codeHash: string, ttlMinutes: number): Promise<string | null> {
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${userId}))`
     const recent = await tx.passwordResetToken.findMany({
@@ -335,42 +351,55 @@ async function issueResetCode(userId: string, codeHash: string): Promise<string 
     if (recent.length >= RESET_MAX_PER_HOUR) return null
     if (last !== undefined && Date.now() - last < RESET_RESEND_COOLDOWN_MS) return null
 
-    await tx.passwordResetToken.updateMany({ where: { userId, isUsed: false }, data: { isUsed: true } })
     const token = await tx.passwordResetToken.create({
-      data: { userId, codeHash, expiresAt: minutesFromNow(env.OTP_TTL_MINUTES), createdAt: new Date() },
+      data: { userId, codeHash, expiresAt: minutesFromNow(ttlMinutes), createdAt: new Date() },
       select: { id: true },
     })
     return token.id
   })
 }
 
+/** The code that matches what was typed, among the accepted ones (all are checked, in about the same time). */
+async function findMatchingCode<T extends { codeHash: string }>(typed: string, codes: T[]): Promise<T | null> {
+  const matches = await Promise.all(codes.map((c) => verifyOtp(typed, c.codeHash)))
+  return codes.find((_, i) => matches[i]) ?? null
+}
+
 /** Complete a password reset with a valid code, then rotate sessions. */
 export async function resetPassword(input: ResetPasswordInput) {
   const user = await findAccount(parseAccountIdentifier(input.identifier))
-  const token = user
-    ? await prisma.passwordResetToken.findFirst({
-        where: { userId: user.id, isUsed: false },
+  const codes = user
+    ? await prisma.passwordResetToken.findMany({
+        where: { userId: user.id, isUsed: false, expiresAt: { gt: new Date() } },
         orderBy: { createdAt: 'desc' },
+        take: RESET_CODES_ACCEPTED,
       })
-    : null
-  if (!user || !token || token.expiresAt.getTime() < Date.now()) throw AppError.badRequest(INVALID_RESET_CODE)
+    : []
+  const newest = codes[0]
+  if (!user || !newest) throw AppError.badRequest(INVALID_RESET_CODE)
 
   // Use up an attempt before checking, atomically, so parallel guesses can't exceed the cap.
+  // One budget for all accepted codes: it is kept on the newest.
   const claimed = await prisma.passwordResetToken.updateMany({
-    where: { id: token.id, isUsed: false, attempts: { lt: env.OTP_MAX_ATTEMPTS } },
+    where: { id: newest.id, isUsed: false, attempts: { lt: env.OTP_MAX_ATTEMPTS } },
     data: { attempts: { increment: 1 } },
   })
   if (claimed.count === 0) throw AppError.tooMany('Too many incorrect attempts. Please request a new code.')
-  if (!(await verifyOtp(input.code, token.codeHash))) throw AppError.badRequest(INVALID_RESET_CODE)
+  const token = await findMatchingCode(input.code, codes)
+  if (!token) throw AppError.badRequest(INVALID_RESET_CODE)
 
   const passwordHash = await hashPassword(input.newPassword)
   await prisma.$transaction(async (tx) => {
+    // One reset per account at a time: two codes used at once must not deadlock on each other's rows.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${user.id}))`
     // A code works once, even if two requests use it at the same moment.
     const used = await tx.passwordResetToken.updateMany({
       where: { id: token.id, isUsed: false },
       data: { isUsed: true },
     })
     if (used.count === 0) throw AppError.badRequest(INVALID_RESET_CODE)
+    // The other codes sent for this reset are spent too.
+    await tx.passwordResetToken.updateMany({ where: { userId: user.id, isUsed: false }, data: { isUsed: true } })
     // Rotate tokenVersion so any existing sessions are logged out after a reset.
     await tx.user.update({
       where: { id: user.id },

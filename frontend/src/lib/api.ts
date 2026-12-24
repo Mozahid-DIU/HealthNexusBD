@@ -25,6 +25,7 @@ export type ApiErrorCode =
   | 'NO_NOMINEE'
   | 'DETAILED_REASON_REQUIRED'
   | 'EMERGENCY_READ_ONLY'
+  | 'RESET_LIMIT'
   | 'NETWORK'
   | 'TIMEOUT'
 

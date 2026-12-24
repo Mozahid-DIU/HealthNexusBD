@@ -32,9 +32,10 @@ const LOCALE: Record<Language, string> = { bn: 'bn-BD', en: 'en-US' }
 /**
  * Recognisers stop at the first short pause, which cut people off mid-sentence. So after
  * each piece we listen again, and only finish once they stay quiet this long (or tap the
- * mic). The pieces are joined into one sentence.
+ * mic). The pieces are joined into one sentence. Four seconds, because people stop to
+ * think mid-sentence, and the phone needs about a second of that to start listening again.
  */
-export const QUIET_MS = 2_500
+export const QUIET_MS = 4_000
 /** A whole turn never listens longer than this. */
 export const NATIVE_LISTEN_MS = 30_000
 const NATIVE_GRACE_MS = 4_000

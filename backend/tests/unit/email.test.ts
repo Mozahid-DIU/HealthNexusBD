@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { env } from '../../src/config/env.ts'
-import { isEmailConfigured, parseSender, sendPasswordResetOtp } from '../../src/services/email.ts'
+import { isEmailConfigured, parseSender, resetSubject, sendPasswordResetOtp } from '../../src/services/email.ts'
 
 const saved = { ...env }
 
@@ -64,6 +64,29 @@ describe('password reset email', () => {
       code: '482913',
       minutes: env.OTP_TTL_MINUTES,
     })
+  })
+
+  it('puts the code in the subject and says how long it lasts', async () => {
+    Object.assign(env, { EMAIL_SCRIPT_URL: '', BREVO_API_KEY: 'brevo-test-key' })
+    const fetchMock = vi.fn(async () => new Response('{}', { status: 201 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendPasswordResetOtp('patient@test.bd', '482913', 10)
+
+    const body = JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body))
+    expect(body.subject).toBe(resetSubject('482913'))
+    expect(body.subject).toMatch(/^482913 /)
+    expect(body.textContent).toContain('expires in 10 minutes')
+  })
+
+  it('tells the relay the code\'s lifetime', async () => {
+    Object.assign(env, { EMAIL_SCRIPT_URL: 'https://script.google.com/macros/s/test/exec', EMAIL_SCRIPT_SECRET: 'x' })
+    const fetchMock = vi.fn(async () => new Response('{"ok":true}', { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await sendPasswordResetOtp('patient@test.bd', '482913', 10)
+
+    expect(JSON.parse(String((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].body)).minutes).toBe(10)
   })
 
   it('throws when the relay answers anything but ok (wrong secret, Gmail quota)', async () => {

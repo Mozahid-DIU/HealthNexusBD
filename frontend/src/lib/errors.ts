@@ -22,6 +22,7 @@ const BY_CODE: Partial<Record<NonNullable<ApiError['code']>, TranslationKey>> = 
   NO_NOMINEE: 'errors.noNominee',
   DETAILED_REASON_REQUIRED: 'errors.detailedReasonRequired',
   EMERGENCY_READ_ONLY: 'errors.emergencyReadOnly',
+  RESET_LIMIT: 'errors.resetLimit',
 }
 
 /** Known backend messages → translated text. Anything unmatched is shown as sent. */

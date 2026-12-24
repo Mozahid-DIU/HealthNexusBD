@@ -45,6 +45,7 @@ describe('forgot password', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send reset code' }))
 
     expect(await screen.findByText('Enter the 6-digit code we sent by SMS to 01999123456.')).toBeInTheDocument()
+    expect(screen.queryByText(/check Spam too/)).not.toBeInTheDocument()
     expect(calls[0]?.body).toEqual({ identifier: '01999123456' })
 
     await userEvent.type(screen.getByLabelText('6-digit code'), '123456')
@@ -63,6 +64,22 @@ describe('forgot password', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Send reset code' }))
 
     expect(await screen.findByText('Enter the 6-digit code we emailed to you@example.com.')).toBeInTheDocument()
+    // Email is slow: say so, and that an earlier code still works.
+    expect(screen.getByText(/check Spam too\. If you asked more than once, any of the last 3 codes works\./)).toBeInTheDocument()
+  })
+
+  it('still lets them type a code they have when the hourly limit is reached', async () => {
+    const limit = { status: 429, body: { success: false, data: null, error: 'limit', code: 'RESET_LIMIT' } }
+    mockApi({ 'POST /auth/forgot-password': limit })
+    renderPage(<ForgotPasswordPage />, { path: '/forgot-password' })
+
+    await userEvent.type(screen.getByLabelText('Email or mobile number'), 'you@example.com')
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset code' }))
+
+    expect(await screen.findByText(/You have asked for 5 codes in the last hour/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'I already have a code' }))
+    expect(screen.getByLabelText('6-digit code')).toBeInTheDocument()
+    expect(screen.getByText('Enter the 6-digit code we emailed to you@example.com.')).toBeInTheDocument()
   })
 
   it('rejects something that is neither an email nor a mobile number', async () => {

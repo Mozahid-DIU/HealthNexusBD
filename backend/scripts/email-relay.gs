@@ -29,7 +29,8 @@ function doPost(e) {
     MailApp.sendEmail({
       to: to,
       name: 'HealthNexus BD',
-      subject: 'HealthNexus BD — Password reset code',
+      // The code in the subject shows in the inbox and keeps each new code out of the old thread.
+      subject: code + ' is your HealthNexus BD password reset code',
       body:
         'Your password reset code is ' + code + '. It expires in ' + minutes + ' minutes. ' +
         'If you did not request this, you can safely ignore this email.',

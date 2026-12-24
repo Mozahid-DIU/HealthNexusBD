@@ -12,6 +12,7 @@ import { PasswordInput } from '@/components/ui/PasswordInput'
 import { Button } from '@/components/ui/Button'
 import { FormError } from '@/components/ui/FormError'
 import { parseAccount, type AccountTarget } from '@/lib/identifier'
+import { ApiError } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import { useLanguage } from '@/i18n/useLanguage'
 import { RESEND_AFTER_SECONDS, useResendTimer, type ResendTimer } from './useResendTimer'
@@ -97,6 +98,9 @@ function RequestForm({ defaultValue, wait, onSent }: RequestFormProps) {
     onSuccess: (_res, target) => onSent(target),
   })
 
+  // Out of codes for this hour: whoever already has one still needs somewhere to type it.
+  const limited = mutation.error instanceof ApiError && mutation.error.code === 'RESET_LIMIT' ? mutation.variables : undefined
+
   const submit = (values: ForgotValues) => {
     const target = parseAccount(values.identifier)
     if (target) mutation.mutate(target)
@@ -116,6 +120,15 @@ function RequestForm({ defaultValue, wait, onSent }: RequestFormProps) {
       <Button type="submit" size="lg" className="w-full" disabled={mutation.isPending || wait > 0}>
         {mutation.isPending ? t('auth.forgot.sending') : t('auth.forgot.send')}
       </Button>
+      {limited && (
+        <button
+          type="button"
+          onClick={() => onSent(limited)}
+          className="w-full text-center text-[13px] font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        >
+          {t('auth.forgot.haveCode')}
+        </button>
+      )}
       {wait > 0 && (
         <p aria-live="polite" className="text-center text-[13px] text-slate">
           {t('auth.forgot.resendIn', { seconds: formatNumber(wait, lang) })}
@@ -168,6 +181,7 @@ function ResetForm({
         error={errors.code?.message}
         {...register('code')}
       />
+      {target.kind === 'email' && <p className="-mt-2 text-[13px] text-slate">{t('auth.forgot.emailHint')}</p>}
       <PasswordInput
         label={t('auth.forgot.newPassword')}
         placeholder={t('auth.forgot.newPasswordPlaceholder')}

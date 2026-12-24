@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from '../../src/app.ts'
 import { env } from '../../src/config/env.ts'
 import { prisma } from '../../src/config/prisma.ts'
+import { EMAIL_RESET_TTL_MINUTES } from '../../src/modules/auth/auth.service.ts'
 import { resetDb } from '../helpers/db.ts'
 import { TEST_PASSWORD, createAdmin, createDoctor, createPatient } from '../helpers/factories.ts'
 
@@ -284,6 +285,61 @@ describe('password reset', () => {
     expect((await reset('nobody@test.bd', devOtp)).status).toBe(400)
     expect((await reset(user.email, devOtp)).status).toBe(200)
     expect((await reset(user.email, devOtp)).status).toBe(400)
+  })
+
+  it('still accepts a slow email\'s code after a new one was asked for', async () => {
+    const { user } = await createPatient()
+    const first = (await forgot(user.email)).body.data.devOtp as string
+    // Over a minute later the email has not come, so they ask again.
+    await prisma.passwordResetToken.updateMany({
+      where: { userId: user.id },
+      data: { createdAt: new Date(Date.now() - 2 * 60_000) },
+    })
+    const second = (await forgot(user.email)).body.data.devOtp as string
+    expect(second).toMatch(/^\d{6}$/)
+
+    // Then the first email arrives, and its code works.
+    expect((await reset(user.email, first)).status).toBe(200)
+    // Every code from that reset is spent now.
+    if (second !== first) expect((await reset(user.email, second, 'Other@Pass1')).status).toBe(400)
+  })
+
+  it('resets once when two valid codes are used at the same moment', async () => {
+    const { user } = await createPatient()
+    const first = (await forgot(user.email)).body.data.devOtp as string
+    await prisma.passwordResetToken.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - 2 * 60_000) } })
+    const second = (await forgot(user.email)).body.data.devOtp as string
+    if (second === first) return
+
+    const results = await Promise.all([reset(user.email, first), reset(user.email, second, 'Other@Pass1')])
+
+    expect(results.map((r) => r.status).sort()).toEqual([200, 400])
+  })
+
+  it('gives an emailed code 10 minutes and an SMS code 5', async () => {
+    const { user } = await createPatient()
+    const lifetime = async () => {
+      const t = await prisma.passwordResetToken.findFirstOrThrow({ where: { userId: user.id }, orderBy: { createdAt: 'desc' } })
+      return Math.round((t.expiresAt.getTime() - t.createdAt.getTime()) / 60_000)
+    }
+    await forgot(user.email)
+    expect(await lifetime()).toBe(EMAIL_RESET_TTL_MINUTES)
+    await prisma.passwordResetToken.deleteMany({ where: { userId: user.id } })
+    await forgot(user.phone)
+    expect(await lifetime()).toBe(env.OTP_TTL_MINUTES)
+  })
+
+  it('does not accept an expired earlier code', async () => {
+    const { user } = await createPatient()
+    const first = (await forgot(user.email)).body.data.devOtp as string
+    await prisma.passwordResetToken.updateMany({
+      where: { userId: user.id },
+      data: { createdAt: new Date(Date.now() - 11 * 60_000), expiresAt: new Date(Date.now() - 60_000) },
+    })
+    const second = (await forgot(user.email)).body.data.devOtp as string
+    if (second === first) return
+    expect((await reset(user.email, first)).status).toBe(400)
+    expect((await reset(user.email, second)).status).toBe(200)
   })
 
   it('rejects an expired code', async () => {
